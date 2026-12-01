@@ -218,7 +218,7 @@
 //! replay:
 //!
 //! ```toml
-//! oxarchive = { version = "1.16", features = ["websocket"] }
+//! oxarchive = { version = "1.17", features = ["websocket"] }
 //! ```
 //!
 //! Live subscriptions cover the supported Hyperliquid channels and four
@@ -273,6 +273,7 @@ pub use types::{
     AccountSummary, CumulativeFunding, LighterL1Account, LighterL1Accounts, LighterLiquidation,
     LighterLiquidationVolume, MarketPosition, MarketPositionsSummary, MetaResponse, Position,
     PositionChange, PositionLeverage, PositionsFreshness, ResponseMeta, WalletPositions,
+    FundingPayment,
 };
 pub use resources::liquidations::{LevelsHistoryParams, LiquidationLevelsParams};
 pub use resources::positions::{

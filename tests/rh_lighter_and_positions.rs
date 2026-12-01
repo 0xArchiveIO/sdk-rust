@@ -1470,3 +1470,216 @@ fn public_copy_describes_robinhood_chain_as_a_lighter_deployment() {
         assert!(!doc.contains("third venue"));
     }
 }
+
+// ---------------------------------------------------------------------------
+// Wallet funding payments
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn funding_payments_core_maps_params_and_decodes_rows() {
+    let server = MockServer::start().await;
+    let rows = json!([
+        {"timestamp": "2026-11-06T00:00:00.025Z", "symbol": "BTC", "coin": "BTC",
+         "position_size": "-2328.12331", "funding_rate": "0.0000125",
+         "funding_amount": "2214.350833", "direction": "received",
+         "block_number": 1210632898u64},
+        {"timestamp": "2026-11-06T01:00:00.095Z", "symbol": "BTC", "coin": "BTC",
+         "position_size": null, "funding_rate": null, "funding_amount": null,
+         "direction": "none"}
+    ]);
+    Mock::given(method("GET"))
+        .and(path(format!("/v1/hyperliquid/wallets/{WALLET}/funding")))
+        .and(query_param("start", "1793923200000"))
+        .and(query_param("end", "1793930400000"))
+        .and(query_param("symbol", "BTC"))
+        .and(query_param("limit", "5000"))
+        .and(query_param_is_missing("dex"))
+        .and(query_param_is_missing("cursor"))
+        .respond_with(ok(
+            rows,
+            json!({"count": 2, "request_id": "r", "source": "funding", "has_more": false}),
+        ))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let page = client(&server)
+        .hyperliquid
+        .positions
+        .funding_payments(
+            WALLET,
+            PositionRangeParams {
+                symbol: Some("BTC".into()),
+                limit: Some(5000),
+                ..PositionRangeParams::new(
+                    Timestamp::from("2026-11-06T00:00:00Z"),
+                    Timestamp::from("2026-11-06T02:00:00Z"),
+                )
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(page.meta.source.as_deref(), Some("funding"));
+    assert_eq!(page.meta.has_more, Some(false));
+    assert_eq!(page.data.len(), 2);
+    let first = &page.data[0];
+    assert_eq!(first.symbol, "BTC");
+    assert_eq!(first.position_size.as_deref(), Some("-2328.12331"));
+    assert_eq!(first.funding_rate.as_deref(), Some("0.0000125"));
+    assert_eq!(first.funding_amount.as_deref(), Some("2214.350833"));
+    assert_eq!(first.direction, "received");
+    assert_eq!(first.block_number, Some(1210632898));
+    assert_eq!(first.dex, None);
+    let second = &page.data[1];
+    assert_eq!(second.position_size, None);
+    assert_eq!(second.funding_rate, None);
+    assert_eq!(second.funding_amount, None);
+    assert_eq!(second.block_number, None);
+    assert_eq!(second.direction, "none");
+}
+
+#[tokio::test]
+async fn funding_payments_hip3_sends_dex_and_follows_the_cursor() {
+    let server = MockServer::start().await;
+    let row = json!({"timestamp": "2026-11-06T00:00:00.025Z", "symbol": "xyz:GOLD",
+        "coin": "xyz:GOLD", "dex": "xyz", "position_size": "1.5",
+        "funding_rate": "-0.00001", "funding_amount": "-0.5", "direction": "paid"});
+    let route = format!("/v1/hyperliquid/hip3/wallets/{WALLET}/funding");
+    Mock::given(method("GET"))
+        .and(path(route.clone()))
+        .and(query_param("dex", "xyz"))
+        .and(query_param("cursor", "c1"))
+        .respond_with(ok(
+            json!([]),
+            json!({"count": 0, "request_id": "r2", "has_more": false}),
+        ))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(route))
+        .and(query_param("dex", "xyz"))
+        .and(query_param_is_missing("cursor"))
+        .respond_with(ok(
+            json!([row]),
+            json!({"count": 1, "request_id": "r1", "has_more": true, "next_cursor": "c1"}),
+        ))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server);
+    let hip3 = &c.hyperliquid.hip3.positions;
+    let params = PositionRangeParams {
+        dex: Some("xyz".into()),
+        ..PositionRangeParams::new(1793923200000_i64, 1793930400000_i64)
+    };
+    let first = hip3.funding_payments(WALLET, params.clone()).await.unwrap();
+    assert_eq!(first.data[0].dex.as_deref(), Some("xyz"));
+    assert_eq!(first.data[0].symbol, "xyz:GOLD");
+    assert_eq!(first.data[0].direction, "paid");
+    assert_eq!(first.next_cursor.as_deref(), Some("c1"));
+    let next = hip3
+        .funding_payments(
+            WALLET,
+            PositionRangeParams {
+                cursor: first.next_cursor.clone(),
+                ..params
+            },
+        )
+        .await
+        .unwrap();
+    assert!(next.data.is_empty());
+    assert_eq!(next.meta.has_more, Some(false));
+}
+
+#[tokio::test]
+async fn funding_payments_before_coverage_is_empty_with_a_notice_and_dex_is_core_checked() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path(format!("/v1/hyperliquid/wallets/{WALLET}/funding")))
+        .respond_with(ok(
+            json!([]),
+            json!({"count": 0, "request_id": "r", "coverage_from": "2025-09-27T10:00:00Z",
+                   "notice": "before coverage"}),
+        ))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server);
+    let page = c
+        .hyperliquid
+        .positions
+        .funding_payments(
+            WALLET,
+            PositionRangeParams::new(1700000000000_i64, 1700003600000_i64),
+        )
+        .await
+        .unwrap();
+    assert!(page.data.is_empty());
+    assert_eq!(
+        page.meta.coverage_from.as_deref(),
+        Some("2025-09-27T10:00:00Z")
+    );
+    assert_eq!(page.meta.notice.as_deref(), Some("before coverage"));
+
+    let err = c
+        .hyperliquid
+        .positions
+        .funding_payments(
+            WALLET,
+            PositionRangeParams {
+                dex: Some("xyz".into()),
+                ..PositionRangeParams::new(1_i64, 2_i64)
+            },
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::InvalidParam(_)));
+}
+
+#[tokio::test]
+async fn funding_payments_surface_the_31_day_refusal() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path(format!("/v1/hyperliquid/wallets/{WALLET}/funding")))
+        .respond_with(ResponseTemplate::new(400).set_body_json(json!({
+            "success": false,
+            "error_code": "invalid_parameter",
+            "param": "start",
+            "error": "Funding payments are served for at most 31 days per request. Narrow start and end, and page through longer histories one window at a time."
+        })))
+        .mount(&server)
+        .await;
+    let err = client(&server)
+        .hyperliquid
+        .positions
+        .funding_payments(WALLET, PositionRangeParams::new(1_i64, 40 * 86_400_000_i64))
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("31 days"), "{err}");
+}
+
+#[test]
+fn funding_payment_docs_name_the_market_collateral_not_usdc() {
+    let flat = |text: &str| {
+        text.replace("///", " ")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let readme = flat(include_str!("../README.md"));
+    let changelog = flat(include_str!("../CHANGELOG.md"));
+    let types = flat(include_str!("../src/types.rs"));
+    let resource = flat(include_str!("../src/resources/positions.rs"));
+    assert!(readme.contains("| `funding_payments(address, params)` |"));
+    for text in [&readme, &changelog, &types, &resource] {
+        assert!(text.contains("in the market's collateral"));
+        assert!(!text.contains("Payment amount in USDC"));
+        assert!(!text.contains("funding_amount` is in USDC"));
+    }
+    let start = changelog.find("## [1.17.0]").unwrap();
+    let end = changelog.find("## [1.16.0]").unwrap();
+    let notes = &changelog[start..end];
+    assert!(notes.contains("funding_payments"));
+    assert!(notes.contains("31 days"));
+    assert!(!notes.contains('\u{2014}'));
+}
