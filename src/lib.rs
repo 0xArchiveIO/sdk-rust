@@ -218,7 +218,7 @@
 //! replay:
 //!
 //! ```toml
-//! oxarchive = { version = "1.16", features = ["websocket"] }
+//! oxarchive = { version = "1.18", features = ["websocket"] }
 //! ```
 //!
 //! Live subscriptions cover the supported Hyperliquid channels and four
@@ -255,7 +255,7 @@ pub mod webhook_signature;
 pub mod ws;
 
 // Re-export the main entry points at the crate root.
-pub use client::{ClientBuilder, OxArchive, API_VERSION, API_VERSION_HEADER};
+pub use client::{ClientBuilder, OxArchive, SymbolsParams, API_VERSION, API_VERSION_HEADER};
 pub use error::{Error, ErrorCode, PlanRequired, Result};
 pub use exchanges::{Hip4, Hip4ListQuestionsParams, RhLighterClient};
 pub use l4_reconstructor::{L4OrderBookReconstructor, L4Order, L4Diff, L2Level};

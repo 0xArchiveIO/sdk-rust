@@ -18,7 +18,7 @@ use oxarchive::types::{
 };
 use oxarchive::{
     CreateEndpointParams, CreateSubscriptionParams, CvdParams, DryRunParams, Error, EstimateParams,
-    Hip4ListQuestionsParams, OxArchive, SignatureError, UpdateSubscriptionParams,
+    Hip4ListQuestionsParams, OxArchive, SignatureError, SymbolsParams, UpdateSubscriptionParams,
     WalletClassifyParams, WebhookVerifier,
 };
 use serde_json::{json, Value};
@@ -87,6 +87,127 @@ async fn symbols_parse_the_unwrapped_response() {
     );
     assert_eq!(symbols[1].is_settled, Some(true));
     assert!(symbols[1].size_per_day.is_empty());
+}
+
+#[tokio::test]
+async fn symbols_send_no_query_without_an_exchange() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/symbols"))
+        .and(query_param_is_missing("exchange"))
+        .respond_with(ok(json!([]), meta(0)))
+        .expect(6)
+        .mount(&server)
+        .await;
+    let c = client(&server);
+
+    c.symbols().await.unwrap();
+    c.list_symbols().await.unwrap();
+    c.symbols_with(SymbolsParams::default()).await.unwrap();
+    c.list_symbols_with(SymbolsParams::default()).await.unwrap();
+    c.symbols_with(SymbolsParams::default().exchanges(Vec::<String>::new()))
+        .await
+        .unwrap();
+    c.symbols_with(SymbolsParams::default().exchanges(["", " "]))
+        .await
+        .unwrap();
+
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 6);
+    for request in requests {
+        assert_eq!(request.url.query(), None, "{}", request.url);
+    }
+}
+
+#[tokio::test]
+async fn symbols_with_one_exchange_send_it() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/symbols"))
+        .and(query_param("exchange", "hyperliquid"))
+        .respond_with(ok(
+            json!([{"symbol": "BTC", "exchange": "hyperliquid", "data_types": ["trades"]}]),
+            meta(1),
+        ))
+        .expect(2)
+        .mount(&server)
+        .await;
+    let c = client(&server);
+
+    let perps = c
+        .symbols_with(SymbolsParams::default().exchange("hyperliquid"))
+        .await
+        .unwrap();
+    assert_eq!(perps.len(), 1);
+    assert_eq!((perps[0].symbol.as_str(), perps[0].exchange.as_str()), ("BTC", "hyperliquid"));
+
+    let alias = c
+        .list_symbols_with(SymbolsParams {
+            exchange: vec!["hyperliquid".to_string()],
+        })
+        .await
+        .unwrap();
+    assert_eq!(alias, perps);
+}
+
+#[tokio::test]
+async fn symbols_with_several_exchanges_send_one_comma_joined_parameter() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/symbols"))
+        .and(query_param("exchange", "hip3,spot"))
+        .respond_with(ok(json!([]), meta(0)))
+        .expect(3)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/symbols"))
+        .and(query_param("exchange", "RH-Lighter"))
+        .respond_with(ok(json!([]), meta(0)))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = client(&server);
+
+    c.symbols_with(SymbolsParams::default().exchanges(["hip3", "spot"]))
+        .await
+        .unwrap();
+    c.symbols_with(SymbolsParams {
+        exchange: vec!["hip3".to_string(), " spot ".to_string(), String::new()],
+    })
+    .await
+    .unwrap();
+    c.list_symbols_with(
+        SymbolsParams::default().exchanges(vec!["hip3".to_string(), "spot".to_string()]),
+    )
+    .await
+    .unwrap();
+    // Names are sent as given; the API matches them case-insensitively.
+    c.symbols_with(SymbolsParams::default().exchange("RH-Lighter"))
+        .await
+        .unwrap();
+
+    for request in server.received_requests().await.unwrap() {
+        let exchange = request
+            .url
+            .query_pairs()
+            .filter(|(key, _)| key == "exchange")
+            .count();
+        assert_eq!(exchange, 1, "{}", request.url);
+    }
+}
+
+#[test]
+fn symbols_params_builders_replace_the_venues() {
+    let params = SymbolsParams::default()
+        .exchanges(["hip3", "spot"])
+        .exchange("lighter");
+    assert_eq!(params.exchange, ["lighter"]);
+    let params = SymbolsParams::default()
+        .exchange("lighter")
+        .exchanges(["hip4"]);
+    assert_eq!(params, SymbolsParams { exchange: vec!["hip4".to_string()] });
+    assert!(SymbolsParams::default().exchange.is_empty());
 }
 
 // ---------------------------------------------------------------------------
