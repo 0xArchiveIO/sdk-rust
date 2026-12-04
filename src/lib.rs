@@ -273,6 +273,7 @@ pub use types::{
     AccountSummary, CumulativeFunding, LighterL1Account, LighterL1Accounts, LighterLiquidation,
     LighterLiquidationVolume, MarketPosition, MarketPositionsSummary, MetaResponse, Position,
     PositionChange, PositionLeverage, PositionsFreshness, ResponseMeta, WalletPositions,
+    FundingPayment,
 };
 pub use resources::liquidations::{LevelsHistoryParams, LiquidationLevelsParams};
 pub use resources::positions::{

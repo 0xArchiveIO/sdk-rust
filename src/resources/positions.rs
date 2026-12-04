@@ -1,6 +1,6 @@
 //! Account positions: current and as-of positions per wallet or account,
-//! hourly history, the position change log, market-wide listings and
-//! summaries.
+//! hourly history, the position change log, wallet funding payments
+//! (Hyperliquid core and HIP-3), market-wide listings and summaries.
 //!
 //! Available on `client.hyperliquid.positions`,
 //! `client.hyperliquid.hip3.positions` (keyed by `0x` wallet address),
@@ -17,8 +17,8 @@
 use crate::error::{Error, Result};
 use crate::http::HttpClient;
 use crate::types::{
-    AccountSummary, LighterL1Accounts, MarketPosition, MarketPositionsSummary, MetaResponse,
-    Position, PositionChange, Timestamp, WalletPositions,
+    AccountSummary, FundingPayment, LighterL1Accounts, MarketPosition, MarketPositionsSummary,
+    MetaResponse, Position, PositionChange, Timestamp, WalletPositions,
 };
 
 const HOUR_MS: i64 = 3_600_000;
@@ -52,7 +52,9 @@ pub struct GetPositionsParams {
 }
 
 /// Time range for [`history`](PositionsResource::history) and
-/// [`changes`](PositionsResource::changes): `[start, end)`.
+/// [`changes`](PositionsResource::changes) and
+/// [`funding_payments`](PositionsResource::funding_payments): `[start, end)`.
+/// Funding payments serve at most 31 days per request.
 #[derive(Debug, Clone)]
 pub struct PositionRangeParams {
     /// Inclusive start.
@@ -311,7 +313,8 @@ async fn fetch<T: serde::de::DeserializeOwned>(
 ///
 /// Coverage: the core change log (and as-of reads) from 2025-05-25, HIP-3
 /// from 2025-10-13, hourly snapshots from 2026-06-07, and a live snapshot
-/// every 5 minutes. `dex` filters apply to HIP-3 only and are rejected on
+/// every 5 minutes. Wallet funding payments from 2025-09-27 10:00 UTC on
+/// core and 2025-10-13 13:00 UTC on HIP-3. `dex` filters apply to HIP-3 only and are rejected on
 /// core before a request is sent.
 ///
 /// A cursor for a market listing pins its snapshot. When that snapshot has
@@ -390,6 +393,31 @@ impl PositionsResource {
         check_address(address, "address")?;
         self.check_dex(params.dex.as_ref())?;
         let path = format!("{}/wallets/{}/positions/changes", self.prefix, address);
+        fetch(&self.http, &path, &range_query(&params)).await
+    }
+
+    /// Funding a wallet paid or received in `[start, end)`: one row per
+    /// position per hourly settlement, ordered by timestamp then symbol.
+    /// `funding_amount` is in the market's collateral, positive when received
+    /// and negative when paid. On HIP-3, `dex` limits the rows to one dex and
+    /// symbols are `dex:COIN`.
+    ///
+    /// `end - start` may not exceed 31 days; a longer range is refused with
+    /// HTTP 400 (`invalid_parameter`, `param` `start`), so page a longer
+    /// history one window at a time. Within a window, follow `next_cursor`
+    /// with the same `start`, `end` and filters: the cursor is bound to the
+    /// window. Before the coverage floor (core 2025-09-27T10:00:00Z, HIP-3
+    /// 2025-10-13T13:00:00Z) the response is empty and `meta.coverage_from`
+    /// and `meta.notice` say so. Billed at one credit per 1,000 rows, with a
+    /// minimum of one credit per request.
+    pub async fn funding_payments(
+        &self,
+        address: &str,
+        params: PositionRangeParams,
+    ) -> Result<MetaResponse<Vec<FundingPayment>>> {
+        check_address(address, "address")?;
+        self.check_dex(params.dex.as_ref())?;
+        let path = format!("{}/wallets/{}/funding", self.prefix, address);
         fetch(&self.http, &path, &range_query(&params)).await
     }
 

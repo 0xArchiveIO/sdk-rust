@@ -139,7 +139,7 @@ them.
 | Lighter (mainnet) | Trades from 2025-01-17 08:43 (exact starts vary by market); candles from 2025-08-01; funding, OI, and price history from 2025-08-25 15:28; order book from 2026-01-29 02:13; L3 from 2026-03-05 03:33; liquidations from 2026-06-10 | Maker/taker trade context; L3 caps at 250 orders per side; funding/OI update at ~10s. |
 | Lighter (Robinhood Chain) | Candles from 2026-06-26 20:10; trades and liquidations from 2026-06-26 20:10:26 (venue launch); order book, OI, funding, and price history from 2026-08-22 18:43 | Second Lighter deployment, quoted in USDG, with perps (`BTC`) and spot pairs (`AAPL-USDG`); list them with `client.rh_lighter.instruments.list()`. No L3. |
 | Build-and-above datasets | Trade intent hourly from 2025-05-25 15:00 (HIP-3 from 2025-10-13 12:00), minute intervals from 2026-07-14, second intervals for the last 3 days; USDC flows from 2025-09-27 09:33; moving-average breadth per length (see [below](#trade-intent-usdc-flows-moving-average-breadth-and-positioning)); positioning for the current window only; the momentum factor from 2025-05-24 01:00 | Build, Pro, Scale and Enterprise plans. Hyperliquid core and HIP-3; USDC flows and the momentum factor on Hyperliquid core only. |
-| Account positions | Hyperliquid core change log from 2025-05-25, HIP-3 from 2025-10-13, hourly snapshots from 2026-06-07, live every 5 minutes. Lighter mainnet from 2025-01-17, Robinhood Chain from 2026-06-26, hourly, live every 2 minutes | Perp positions per wallet or account, as of any time in coverage. See [Account Positions](#account-positions). |
+| Account positions | Hyperliquid core change log from 2025-05-25, HIP-3 from 2025-10-13, hourly snapshots from 2026-06-07, live every 5 minutes; wallet funding payments from 2025-09-27 10:00 (HIP-3 from 2025-10-13 13:00). Lighter mainnet from 2025-01-17, Robinhood Chain from 2026-06-26, hourly, live every 2 minutes | Perp positions per wallet or account, as of any time in coverage. See [Account Positions](#account-positions). |
 
 ## Free Plan
 
@@ -1395,6 +1395,7 @@ Spot and HIP-4 positions are not included.
 | `all(params)` | Every open position across markets at one committed hour |
 | `account(key, ...)` | Current account summary: the clearinghouse summary on Hyperliquid and HIP-3 (`account(address, dex)`), position aggregates on Lighter (`account(account_index)`) |
 | `account_history(key, params)` | Hourly account summaries (on Lighter, one row per hour, at most 744 per page) |
+| `funding_payments(address, params)` | `FundingPayment` rows: the funding a wallet paid or received in `[start, end)`, one per position per hourly settlement, at most 31 days per request (Hyperliquid core and HIP-3 only) |
 | `client.lighter.accounts.by_l1(l1_address, cursor, limit)` | Lighter account indices owned by an L1 address (mainnet only) |
 
 ```rust
@@ -1445,6 +1446,16 @@ let hip3 = client.hyperliquid.hip3.positions.get(wallet, Some(GetPositionsParams
     dex: Some("xyz".to_string()),
     ..Default::default()
 })).await?;
+
+// Funding the wallet paid or received on HIP-3 xyz markets over the last day
+// (at most 31 days per request; page with next_cursor and the same window)
+let funding = client.hyperliquid.hip3.positions.funding_payments(wallet, PositionRangeParams {
+    dex: Some("xyz".to_string()),
+    ..PositionRangeParams::new(day_ago, end)
+}).await?;
+for f in &funding.data {
+    println!("{} {} {:?} {:?} {}", f.timestamp, f.symbol, f.funding_rate, f.funding_amount, f.direction);
+}
 
 // Every long position in a market worth at least $100k, with totals
 let market = client.hyperliquid.positions.market("BTC", Some(MarketPositionsParams {
@@ -1503,6 +1514,17 @@ Semantics:
   409 and you restart without a cursor. On Lighter, the insurance, settlement,
   and system accounts are excluded unless `include_system` is set, and every
   row carries `account_kind`.
+- **Funding payments** (`funding_payments`, Hyperliquid core and HIP-3):
+  one row per position per hourly settlement, ordered by timestamp then
+  symbol, with `position_size`, `funding_rate`, `funding_amount` and
+  `direction` (`received`, `paid` or `none`). `funding_amount` is the
+  wallet's cash flow in the market's collateral, which is not USDC on every
+  HIP-3 market: positive when received, negative when paid. One request
+  covers at most 31 days; a longer range is refused with HTTP 400
+  (`invalid_parameter`), so read a longer history one window at a time. A
+  cursor is bound to its window: send it with the same `start`, `end` and
+  filters. Funding payments start 2025-09-27 10:00 UTC on Hyperliquid core
+  and 2025-10-13 13:00 UTC on HIP-3.
 - **Numbers** are decimal strings; a flat position is `"0"`.
 - **Instants** are RFC 3339 UTC strings. Instants in `meta` always carry
   milliseconds (`2026-09-25T00:00:00.000Z`); instants in rows carry a
@@ -1513,8 +1535,8 @@ Semantics:
 Limits and billing: wallet and account routes return up to 5,000 rows per
 page (default 500), market routes up to 2,000 (default 100), summary series
 up to 168 hours per page, and `all()` up to 2,000 rows per page. Position
-routes cost one credit per 1,000 rows returned, with a minimum of one credit
-per request, the same rate as trades. `account()`, `account_history()`, and
+and funding payment routes cost one credit per 1,000 rows returned, with a
+minimum of one credit per request, the same rate as trades. `account()`, `account_history()`, and
 `accounts.by_l1()` cost one credit per request.
 
 ### Wallet Classification (Hyperliquid and HIP-3)

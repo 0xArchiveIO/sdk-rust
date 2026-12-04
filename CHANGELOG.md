@@ -22,6 +22,30 @@ Filter the symbol list by venue.
 - `client.symbols()` and `client.list_symbols()` are unchanged and send the
   same request as before.
 
+## [1.17.0] - Unreleased
+
+Wallet funding payments on Hyperliquid core and HIP-3.
+
+### Added
+- `client.hyperliquid.positions.funding_payments(address, PositionRangeParams)`
+  and `client.hyperliquid.hip3.positions.funding_payments(address, PositionRangeParams)`
+  (HIP-3 accepts `dex`), returning `MetaResponse<Vec<FundingPayment>>`. One
+  `FundingPayment` per position per hourly settlement, ordered by timestamp
+  then symbol, with `position_size`, `funding_rate`, `funding_amount`,
+  `direction` (`received`, `paid` or `none`) and `block_number` when known.
+  `funding_amount` is in the market's collateral, which is not USDC on every
+  HIP-3 market: positive when received, negative when paid. HIP-3 rows carry
+  `dex` and a `dex:COIN` symbol.
+- One request covers at most 31 days; a longer range is refused with HTTP 400
+  (`invalid_parameter`). `start` and `end` are required, and a cursor is
+  bound to its window, so send the same `start`, `end` and filters with
+  `next_cursor`. Funding payments start 2025-09-27 10:00 UTC on Hyperliquid
+  core and 2025-10-13 13:00 UTC on HIP-3; a range that ends before then is
+  empty, with `meta.coverage_from` and `meta.notice`. Billed at one credit
+  per 1,000 rows, with a minimum of one credit per request.
+- `FundingPayment` is `#[non_exhaustive]`: fields may be added in minor
+  releases.
+
 ## [1.16.0] - Unreleased
 
 The momentum factor on Hyperliquid core perps, included with the Build, Pro,
