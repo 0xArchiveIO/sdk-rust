@@ -33,7 +33,7 @@ Or add directly to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-oxarchive = "1.17"
+oxarchive = "1.18"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 chrono = "0.4" # the examples below use it for time windows
 ```
@@ -41,7 +41,7 @@ chrono = "0.4" # the examples below use it for time windows
 For WebSocket support (real-time streaming and replay):
 
 ```toml
-oxarchive = { version = "1.17", features = ["websocket"] }
+oxarchive = { version = "1.18", features = ["websocket"] }
 ```
 
 ## Quick Start
@@ -226,13 +226,32 @@ in one response: each market's symbol, venue family (`hyperliquid`, `hip3`,
 estimated size per day. HIP-4 entries also carry the slug, side pair, title,
 and settlement state.
 
+The full list is large, because every HIP-4 outcome side is an entry. To fetch
+only some venue families, pass `SymbolsParams` to `client.symbols_with()`:
+
 ```rust
+use oxarchive::SymbolsParams;
+
+// Only Hyperliquid core perps
+let perps = client
+    .symbols_with(SymbolsParams::default().exchange("hyperliquid"))
+    .await?;
+
+// Several venues in one request
+let some = client
+    .symbols_with(SymbolsParams::default().exchanges(["hip3", "spot"]))
+    .await?;
+
+// Every venue
 let symbols = client.symbols().await?;
-let hip3: Vec<_> = symbols.iter().filter(|s| s.exchange == "hip3").collect();
-println!("{} symbols, {} on HIP-3", symbols.len(), hip3.len());
+println!("{} symbols, {} perps", symbols.len(), perps.len());
 ```
 
-`client.list_symbols()` is the same call.
+Venue names are matched case-insensitively and sent as one comma-separated
+`exchange` query parameter. An unknown name returns `Error::Api` with
+`ErrorCode::InvalidParameter`, `param` `exchange` and the accepted names in
+`valid_values`. `client.list_symbols()` and `client.list_symbols_with()` are
+the same calls.
 
 ## Capabilities
 

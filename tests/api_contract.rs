@@ -13,7 +13,7 @@ use oxarchive::resources::orders::OrderHistoryParams;
 use oxarchive::resources::trades::GetTradesParams;
 use oxarchive::{
     Capability, Error, ErrorCode, LevelsHistoryParams, LiquidationLevelsParams, OxArchive,
-    RecentTradesParams, TradeSide, API_VERSION,
+    RecentTradesParams, SymbolsParams, TradeSide, API_VERSION,
 };
 use serde_json::{json, Value};
 use wiremock::matchers::{header, method, path, query_param, query_param_is_missing};
@@ -162,6 +162,41 @@ async fn symbols_read_the_envelope_data_array() {
     assert_eq!(symbols[0].is_settled, Some(true));
     assert_eq!(symbols[1].exchange, "hyperliquid");
     assert_eq!(c.list_symbols().await.unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn symbols_unknown_exchange_is_an_invalid_parameter_error() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/symbols"))
+        .and(query_param("exchange", "hip3,binance"))
+        .respond_with(ResponseTemplate::new(400).set_body_json(json!({
+            "success": false, "code": 400, "error_code": "invalid_parameter",
+            "error": "Invalid exchange 'binance'. Use one of: hyperliquid, hip3, hip4, spot, lighter, rh-lighter.",
+            "param": "exchange",
+            "valid_values": ["hyperliquid", "hip3", "hip4", "spot", "lighter", "rh-lighter"],
+            "request_id": "req-sym-400"
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let err = client(&server)
+        .symbols_with(SymbolsParams::default().exchanges(["hip3", "binance"]))
+        .await
+        .unwrap_err();
+    assert_eq!(err.status(), Some(400));
+    assert_eq!(err.error_code(), Some(&ErrorCode::InvalidParameter));
+    assert_eq!(err.param(), Some("exchange"));
+    assert_eq!(
+        err.valid_values().unwrap(),
+        ["hyperliquid", "hip3", "hip4", "spot", "lighter", "rh-lighter"]
+    );
+    assert_eq!(err.request_id(), Some("req-sym-400"));
+    match err {
+        Error::Api { message, .. } => assert!(message.starts_with("Invalid exchange 'binance'.")),
+        other => panic!("expected an API error, got {other:?}"),
+    }
 }
 
 // ---------------------------------------------------------------------------

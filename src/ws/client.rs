@@ -6,7 +6,7 @@
 //!
 //! Requires the `websocket` feature:
 //! ```toml
-//! oxarchive = { version = "1.17", features = ["websocket"] }
+//! oxarchive = { version = "1.18", features = ["websocket"] }
 //! ```
 
 use futures_util::{SinkExt, StreamExt};

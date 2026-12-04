@@ -3,6 +3,25 @@
 All notable changes to the `oxarchive` Rust SDK are tracked in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.18.0] - Unreleased
+
+Filter the symbol list by venue.
+
+### Added
+- `client.symbols_with(SymbolsParams)` and its alias
+  `client.list_symbols_with(SymbolsParams)` return only the venue families
+  in `SymbolsParams::exchange`: `hyperliquid` (Hyperliquid core perps),
+  `hip3`, `hip4`, `spot`, `lighter` or `rh-lighter`. Set one with
+  `SymbolsParams::default().exchange("hyperliquid")` or several with
+  `.exchanges(["hip3", "spot"])`; several are sent as one comma-separated
+  `exchange` query parameter, and the API matches them case-insensitively.
+  The default params list every venue.
+- An unknown venue name returns `Error::Api` with
+  `ErrorCode::InvalidParameter`, `param` `exchange` and the accepted names
+  in `valid_values`.
+- `client.symbols()` and `client.list_symbols()` are unchanged and send the
+  same request as before.
+
 ## [1.17.0] - Unreleased
 
 Wallet funding payments on Hyperliquid core and HIP-3.

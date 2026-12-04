@@ -19,6 +19,69 @@ pub const DEFAULT_TIMEOUT_SECS: u64 = 30;
 /// Environment variable read by [`OxArchive::from_env`].
 pub const API_KEY_ENV: &str = "OXARCHIVE_API_KEY";
 
+/// Venue filter for [`OxArchive::symbols_with`].
+///
+/// The default lists every venue, the same request as
+/// [`OxArchive::symbols`].
+///
+/// ```
+/// use oxarchive::SymbolsParams;
+///
+/// // Only Hyperliquid core perps
+/// let perps = SymbolsParams::default().exchange("hyperliquid");
+/// assert_eq!(perps.exchange, ["hyperliquid"]);
+///
+/// // Several venues, sent as `exchange=hip3,spot`
+/// let some = SymbolsParams::default().exchanges(["hip3", "spot"]);
+/// assert_eq!(some.exchange, ["hip3", "spot"]);
+/// ```
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct SymbolsParams {
+    /// Venue families to list: `hyperliquid` (Hyperliquid core perps),
+    /// `hip3`, `hip4`, `spot`, `lighter` or `rh-lighter` (Lighter on
+    /// Robinhood Chain), matched case-insensitively. They are sent as one
+    /// comma-separated `exchange` query parameter; blank names are skipped.
+    /// Empty, the default, lists every venue.
+    ///
+    /// An unknown name is refused with HTTP 400: [`Error::Api`] with
+    /// [`crate::ErrorCode::InvalidParameter`], `param` `exchange` and the
+    /// accepted names in `valid_values`.
+    pub exchange: Vec<String>,
+}
+
+impl SymbolsParams {
+    /// List one venue family. Replaces any venues set before.
+    pub fn exchange(mut self, venue: impl Into<String>) -> Self {
+        self.exchange = vec![venue.into()];
+        self
+    }
+
+    /// List several venue families. Replaces any venues set before.
+    pub fn exchanges<I, S>(mut self, venues: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.exchange = venues.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// The query: `exchange` with the venues joined by commas, or nothing.
+    fn query(&self) -> Vec<(&'static str, String)> {
+        let venues: Vec<&str> = self
+            .exchange
+            .iter()
+            .map(|venue| venue.trim())
+            .filter(|venue| !venue.is_empty())
+            .collect();
+        if venues.is_empty() {
+            vec![]
+        } else {
+            vec![("exchange", venues.join(","))]
+        }
+    }
+}
+
 /// Configuration for building an [`OxArchive`] client.
 pub struct ClientBuilder {
     api_key: String,
@@ -169,10 +232,34 @@ impl OxArchive {
     /// dates by data type and estimated size per day.
     ///
     /// The list covers every venue family in one response, HIP-4 outcome
-    /// sides included, so it runs to thousands of entries. Filter on
-    /// `exchange` for one family.
+    /// sides included, so it runs to thousands of entries. To fetch only
+    /// some venue families, use [`OxArchive::symbols_with`].
     pub async fn symbols(&self) -> error::Result<Vec<SymbolEntry>> {
-        let body: SymbolsResponse = self.http.get("/v1/symbols", &[]).await?;
+        self.symbols_with(SymbolsParams::default()).await
+    }
+
+    /// List the public symbols of the venue families in `params`
+    /// (`GET /v1/symbols?exchange=...`). With the default params it is the
+    /// same request as [`OxArchive::symbols`] and lists every venue.
+    ///
+    /// ```no_run
+    /// # use oxarchive::{OxArchive, SymbolsParams};
+    /// # async fn example() -> oxarchive::Result<()> {
+    /// # let client = OxArchive::new("key")?;
+    /// // Only Hyperliquid core perps
+    /// let perps = client
+    ///     .symbols_with(SymbolsParams::default().exchange("hyperliquid"))
+    ///     .await?;
+    ///
+    /// // HIP-3 and spot in one request
+    /// let some = client
+    ///     .symbols_with(SymbolsParams::default().exchanges(["hip3", "spot"]))
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn symbols_with(&self, params: SymbolsParams) -> error::Result<Vec<SymbolEntry>> {
+        let body: SymbolsResponse = self.http.get("/v1/symbols", &params.query()).await?;
         Ok(body.into_symbols())
     }
 
@@ -180,6 +267,15 @@ impl OxArchive {
     /// catalog reads use.
     pub async fn list_symbols(&self) -> error::Result<Vec<SymbolEntry>> {
         self.symbols().await
+    }
+
+    /// Alias of [`OxArchive::symbols_with`], named for the `list` verb that
+    /// catalog reads use.
+    pub async fn list_symbols_with(
+        &self,
+        params: SymbolsParams,
+    ) -> error::Result<Vec<SymbolEntry>> {
+        self.symbols_with(params).await
     }
 
     /// What each venue serves (`GET /v1/capabilities`): one [`Capability`]
