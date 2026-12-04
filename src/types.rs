@@ -2101,6 +2101,48 @@ pub struct MarketPosition {
     pub quality: String,
 }
 
+/// One hourly funding settlement of one position of a wallet, from
+/// [`PositionsResource::funding_payments`](crate::resources::positions::PositionsResource::funding_payments).
+///
+/// Rates and amounts are decimal strings. `position_size`, `funding_rate` and
+/// `funding_amount` are `None` when the source does not report them.
+/// `funding_amount` is in the market's collateral, which is not USDC on every
+/// HIP-3 market. `direction` is `received`, `paid` or `none`.
+///
+/// New fields may be added in minor releases, so the struct cannot be built
+/// with a literal outside this crate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct FundingPayment {
+    /// Settlement time, RFC 3339 UTC.
+    pub timestamp: String,
+    /// Market symbol. HIP-3 symbols are `dex:COIN`, for example `xyz:GOLD`.
+    pub symbol: String,
+    /// Alias of `symbol`.
+    #[serde(default)]
+    pub coin: String,
+    /// HIP-3 only: the dex of the market.
+    #[serde(default)]
+    pub dex: Option<String>,
+    /// Signed position size at settlement, in base units. Negative is short.
+    #[serde(default)]
+    pub position_size: Option<String>,
+    /// Hourly funding rate that settled, as a fraction.
+    #[serde(default)]
+    pub funding_rate: Option<String>,
+    /// The wallet's funding cash flow in the market's collateral, 6 decimals:
+    /// positive when received, negative when paid.
+    #[serde(default)]
+    pub funding_amount: Option<String>,
+    /// `received` or `paid`, following the sign of `funding_amount`; `none`
+    /// when the payment rounds to zero.
+    #[serde(default)]
+    pub direction: String,
+    /// Hyperliquid block of the settlement, `None` when unknown.
+    #[serde(default)]
+    pub block_number: Option<u64>,
+}
+
 /// One position change (one fill leg) from the change log.
 ///
 /// `side` is `B` or `A` exactly as on trades. Hyperliquid rows carry
