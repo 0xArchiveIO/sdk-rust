@@ -3,6 +3,59 @@
 All notable changes to the `oxarchive` Rust SDK are tracked in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.19.0] - Unreleased
+
+Sports odds, matched across venues.
+
+### Added
+- `client.sports` (`SportsResource`), with five resources:
+  - `leagues.list()`: the leagues at least one served venue lists
+    (`SportsLeague`).
+  - `venues.list()`: the venues served, how each quotes and clocks its
+    prices, whether it quotes a bid, its fee schedule and the first instant
+    it is served, `available_from` (`SportsVenue`).
+  - `coverage.get(SportsCoverageParams)`: each venue's first served instant
+    and its coverage gaps in a window, `not_collected` or `incomplete`
+    (`SportsVenueCoverage`, `SportsGap`).
+  - `events.list(SportsEventsParams)`: canonical events (games) by
+    scheduled start, each with the venue listings matched to it, as
+    `CursorResponse<Vec<SportsEvent>>`; `events.iterate()` returns a
+    `CursorPages` pager. `events.get(event_id)`: one event with each venue
+    listing and the current main line of every market on every venue, as
+    `MetaResponse<SportsEventDetail>`.
+  - `odds.current(event_id, SportsOddsParams)`: each venue's prices now;
+    `odds.get(event_id, timestamp, SportsOddsParams)`: the prices at an
+    instant (`MetaResponse<SportsOdds>`, with `SportsVenueOdds`,
+    `SportsMarket` and `SportsOutcome`). `odds.history(event_id,
+    SportsOddsHistoryParams)`: every change of every outcome's price, status
+    or line over a window, as `CursorResponse<Vec<SportsOddsChange>>`;
+    `odds.iterate_history()` returns a `CursorPages` pager.
+- Each outcome carries the takeable price as an implied probability
+  (`prob`) with decimal and American odds, the venue's own number
+  (`price_native` in `price_format`), the bid where the venue quotes one
+  (`bid_prob`), and `fee_adjusted` with its `basis`. `time` is the venue's
+  or the chain's time of the price and `observed_at` when it was received;
+  HIP-4 prices also carry `bn` and `block_time`.
+- `ResponseMeta::event_id`, set on the per-event sports responses.
+- Enums `SportsMarketFilter`, `SportsLines`, `SportsOutcomes` and
+  `SportsEventStatus`, each with `as_str()`, `from_wire()` and `ALL`.
+- The sports records are `#[non_exhaustive]`: fields may be added in minor
+  releases.
+
+`limit` is checked before sending and returns `Error::InvalidParam` when out
+of range (1 to 1,000 events, 1 to 5,000 history rows). To page the events
+and the odds history, pass `next_cursor` as `cursor` with the same filters;
+`start` and `end` can be left out, because the cursor carries the window, and
+a different window sent with a cursor is refused with `invalid_cursor`. The
+pagers fix the window before the first request, and add none when they
+resume from a cursor. An unknown event id returns
+`Error::Api` with `ErrorCode::NotFound`, and a venue that is not served
+returns `ErrorCode::InvalidParameter` with the served venues in
+`valid_values`. Every plan, Free included, can call every sports route, and
+Free reads the most recent 30 days. The catalogs, one event and the odds at
+an instant cost 1 credit per call; history costs 1 credit per 1,000 rows, at
+least 1 per call.
+
 ## [1.18.0] - Unreleased
 
 Filter the symbol list by venue.
