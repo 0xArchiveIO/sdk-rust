@@ -13,7 +13,7 @@
 
 Build async Rust services on Hyperliquid and Lighter market data: typed responses, cursor pagination, order book reconstruction, live streams and replay.
 
-0xArchive is granular market data infrastructure for two venues: Hyperliquid and Lighter. Hyperliquid includes core perps (`/v1/hyperliquid`), HIP-3 builder perps (`/v1/hyperliquid/hip3`), HIP-4 outcome markets (`/v1/hyperliquid/hip4`), and Hyperliquid Spot (`/v1/hyperliquid/spot`). Lighter has two deployments: mainnet (`/v1/lighter`, `client.lighter`) and Robinhood Chain (`/v1/rh-lighter`, `client.rh_lighter`).
+0xArchive is granular market data infrastructure for two venues: Hyperliquid and Lighter. Hyperliquid includes core perps (`/v1/hyperliquid`), HIP-3 builder perps (`/v1/hyperliquid/hip3`), HIP-4 outcome markets (`/v1/hyperliquid/hip4`), and Hyperliquid Spot (`/v1/hyperliquid/spot`). Lighter has two deployments: mainnet (`/v1/lighter`, `client.lighter`) and Robinhood Chain (`/v1/rh-lighter`, `client.rh_lighter`). Sports odds, matched across venues into one event per game, are on `client.sports` (`/v1/sports`).
 
 ## Highlights
 
@@ -21,6 +21,7 @@ Build async Rust services on Hyperliquid and Lighter market data: typed response
 - **Every wallet's positions.** Current, as of any instant, hourly history and a fill-by-fill change log.
 - **Live, replay and mempool.** Behind the `websocket` feature: live channels, historical replay, and pending Hyperliquid transactions on Pro and above.
 - **Webhooks.** Size a rule before you create it, manage endpoints and subscriptions, and verify every delivery.
+- **Sports odds across venues.** Moneyline, spread and total prices for each game, matched across venues into one event, now, at any instant or every change over a window. See [Sports Odds](#sports-odds).
 - **Trade intent, USDC flows, moving-average breadth, positioning and momentum.** On Build and above: why each market traded, every USDC flow into and out of HyperCore, the share of perps above their n-day average, a cross-section of every perp's open interest, flow and liquidations, and the momentum factor's scores and returns.
 
 ## Installation
@@ -33,7 +34,7 @@ Or add directly to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-oxarchive = "1.18"
+oxarchive = "1.19"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 chrono = "0.4" # the examples below use it for time windows
 ```
@@ -41,7 +42,7 @@ chrono = "0.4" # the examples below use it for time windows
 For WebSocket support (real-time streaming and replay):
 
 ```toml
-oxarchive = { version = "1.18", features = ["websocket"] }
+oxarchive = { version = "1.19", features = ["websocket"] }
 ```
 
 ## Quick Start
@@ -139,6 +140,7 @@ them.
 | Lighter (mainnet) | Trades from 2025-01-17 08:43 (exact starts vary by market); candles from 2025-08-01; funding, OI, and price history from 2025-08-25 15:28; order book from 2026-01-29 02:13; L3 from 2026-03-05 03:33; liquidations from 2026-06-10 | Maker/taker trade context; L3 caps at 250 orders per side; funding/OI update at ~10s. |
 | Lighter (Robinhood Chain) | Candles from 2026-06-26 20:10; trades and liquidations from 2026-06-26 20:10:26 (venue launch); order book, OI, funding, and price history from 2026-08-22 18:43 | Second Lighter deployment, quoted in USDG, with perps (`BTC`) and spot pairs (`AAPL-USDG`); list them with `client.rh_lighter.instruments.list()`. No L3. |
 | Build-and-above datasets | Trade intent hourly from 2025-05-25 15:00 (HIP-3 from 2025-10-13 12:00), minute intervals from 2026-07-14, second intervals for the last 3 days; USDC flows from 2025-09-27 09:33; moving-average breadth per length (see [below](#trade-intent-usdc-flows-moving-average-breadth-and-positioning)); positioning for the current window only; the momentum factor from 2025-05-24 01:00 | Build, Pro, Scale and Enterprise plans. Hyperliquid core and HIP-3; USDC flows and the momentum factor on Hyperliquid core only. |
+| Sports odds | Each venue's first served instant is `available_from` on `client.sports.venues.list()`, and `client.sports.coverage.get()` lists its coverage gaps | Main game lines (moneyline, spread and total), matched across venues into canonical events. Every plan includes them. See [Sports Odds](#sports-odds). |
 | Account positions | Hyperliquid core change log from 2025-05-25, HIP-3 from 2025-10-13, hourly snapshots from 2026-06-07, live every 5 minutes; wallet funding payments from 2025-09-27 10:00 (HIP-3 from 2025-10-13 13:00). Lighter mainnet from 2025-01-17, Robinhood Chain from 2026-06-26, hourly, live every 2 minutes | Perp positions per wallet or account, as of any time in coverage. See [Account Positions](#account-positions). |
 
 ## Free Plan
@@ -161,7 +163,7 @@ above are unaffected.
   whose `datatype` is `None` and whose `required_plans` are Build, Pro, Scale and
   Enterprise. The error message names the last day Free serves; the latest instant is
   23:59:59.999 UTC on that day. Instrument and pair lists, HIP-4 outcomes and questions,
-  and freshness are never refused. See [Error Handling](#error-handling).
+  freshness and the sports routes (`client.sports`) are never refused. See [Error Handling](#error-handling).
 - **WebSocket.** A live subscribe is answered with a `ServerMsg::Error` whose
   `error_code` is `ErrorCode::Forbidden`, and so is a replay whose `end` is at or after
   today's 00:00 UTC. Replays of past days are served as before.
@@ -1944,6 +1946,113 @@ let all = client
     .await?;
 println!("{} daily buckets, {} readings at {}", all.len(), past.data.len(), past.data.first().map_or("", |s| s.timestamp.as_str()));
 ```
+
+### Sports Odds
+
+Main game lines (moneyline, spread and total) for the games of each league the
+venues list, matched across venues into one canonical event per game, with every
+venue's own price. Venues include Hyperliquid HIP-4, Kalshi, Polymarket and
+Polymarket US. `client.sports.venues.list()` returns the venues served, how each
+quotes and clocks its prices, its fee schedule and the first instant it is served
+(`available_from`).
+
+```rust
+use chrono::{Duration, Utc};
+use oxarchive::{
+    SportsCoverageParams, SportsEventStatus, SportsEventsParams, SportsMarketFilter,
+    SportsOddsHistoryParams, SportsOddsParams,
+};
+
+let now = Utc::now();
+let day_ago = now - Duration::days(1);
+
+// What is served
+let leagues = client.sports.leagues.list().await?; // league id, sport, 2-way or 3-way, venues
+let venues = client.sports.venues.list().await?;   // price format, clock, fee schedule, available_from
+let coverage = client.sports.coverage.get(SportsCoverageParams {
+    venues: vec!["kalshi".into()],
+    start: Some((now - Duration::days(7)).into()),
+    ..Default::default()
+}).await?;
+for venue in &coverage {
+    for gap in &venue.gaps {
+        println!("{} {} to {:?}: {}", venue.venue, gap.from, gap.to, gap.reason);
+    }
+}
+
+// Games by scheduled start (default: from 24 hours ago to 8 days later)
+let page = client.sports.events.list(SportsEventsParams {
+    league: Some("nfl".into()),
+    status: Some(SportsEventStatus::Scheduled),
+    ..Default::default()
+}).await?;
+let event = &page.data[0];
+println!("{} {:?} at {:?} {}", event.event_id, event.away.name, event.home.name, event.scheduled_start);
+
+// One game: what each venue says about it, and the current main lines
+let detail = client.sports.events.get(&event.event_id).await?;
+
+// Each venue's prices now
+let odds = client.sports.odds.current(&event.event_id, SportsOddsParams {
+    market: Some(SportsMarketFilter::Moneyline),
+    ..Default::default()
+}).await?;
+for venue in &odds.data.venues {
+    if !venue.collected {
+        continue; // odds.meta.notice says why
+    }
+    for market in &venue.markets {
+        for outcome in &market.outcomes {
+            println!("{} {} {} {:?} {:?}", venue.venue, market.market_type, outcome.side, outcome.prob, outcome.american);
+        }
+    }
+}
+
+// The prices at another instant
+let earlier = client.sports.odds.get(&event.event_id, Some(day_ago.into()), SportsOddsParams::default()).await?;
+
+// Every change over a window, across venues, in time order
+let mut pages = client.sports.odds.iterate_history(&event.event_id, SportsOddsHistoryParams {
+    market: Some(SportsMarketFilter::Spread),
+    start: Some(day_ago.into()),
+    ..Default::default()
+})?;
+while let Some(page) = pages.next_page().await? {
+    for row in &page.data {
+        println!("{:?} {} {} {:?} {:?} {}", row.time.as_ref().or(row.observed_at.as_ref()), row.venue, row.side, row.line, row.prob, row.kind);
+    }
+}
+```
+
+- **Prices.** `prob` is the takeable price as an implied probability, the cost of
+  1 unit of payout. `decimal` and `american` are derived from it, `price_native` is
+  the venue's own number in `price_format`, and `bid_prob` is the bid where the
+  venue quotes one. `fee_adjusted` applies the venue's fees from the schedule in
+  force at the price's time, with `basis` `published` (the venue's own figure) or
+  `assumed`; it is `None` where no schedule covers the venue.
+- **Lines.** Spread lines are keyed by the home team's handicap. By default each
+  market's main line is returned; `SportsLines::All` returns every line with `main`
+  set. `SportsOutcomes::All` adds the outcomes that are not on a canonical line (the
+  NO side of a moneyline, of a 3-way market, or at a line that can push), in
+  `other_outcomes` and as history rows.
+- **Clocks.** `time` is the venue's or the chain's time of a price, `None` when the
+  venue sends none, and `observed_at` is when it was received. HIP-4 prices also
+  carry their block (`bn`, `block_time`).
+- **Coverage.** A venue that was not collecting at the instant has `collected`
+  `false` and no prices, and `meta.notice` says why. A history window that overlaps
+  a coverage gap names it in `meta.notice`.
+- **Paging.** `events.list()` pages up to 1,000 events (default 100) and
+  `odds.history()` up to 5,000 rows (default 1,000). A cursor is bound to the window
+  it was issued for, so page events with an explicit `start` and history with an
+  explicit `end`; a `cursor` without them returns `Error::InvalidParam` before
+  sending. `events.iterate()` and `odds.iterate_history()` fix the window for you.
+- **Errors.** An unknown event id returns `Error::Api` with `ErrorCode::NotFound`;
+  a venue that is not served returns `ErrorCode::InvalidParameter` with the served
+  venues in `valid_values`.
+- **Plans and credits.** Every plan, Free included, can call every sports route;
+  Free reads the most recent 30 days. The catalogs, one event and the odds at an
+  instant cost 1 credit per call, every venue included. History costs 1 credit per
+  1,000 rows, at least 1 per call.
 
 ## Data Quality Monitoring
 

@@ -1,6 +1,6 @@
 [package]
 name = "oxarchive"
-version = "1.18.0"
+version = "1.19.0"
 edition = "2021"
 rust-version = "1.85"
 description = "Rust SDK for async 0xArchive market data clients"
@@ -44,6 +44,7 @@ include = [
     "/src/resources/pages.rs",
     "/src/resources/positioning.rs",
     "/src/resources/positions.rs",
+    "/src/resources/sports.rs",
     "/src/resources/spot.rs",
     "/src/resources/trade_intent.rs",
     "/src/resources/trades.rs",
