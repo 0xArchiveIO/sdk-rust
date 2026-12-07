@@ -2677,6 +2677,18 @@ cargo run --example spot
 # Liquidation levels, trigger levels, candles, and liquidations by user
 cargo run --example levels_smoke
 
+# Hourly BTC candles for the last 7 full UTC days, written to a CSV file
+cargo run --example candles_to_csv
+
+# Hourly BTC funding for the last 7 full UTC days: average, range and sign
+cargo run --example funding_history
+
+# BTC L4 order book at noon UTC yesterday: the wallets resting the most size near mid
+cargo run --example l4_order_book
+
+# Every BTC liquidation fill from yesterday (UTC), split into longs and shorts
+cargo run --example liquidations
+
 # WebSocket (requires websocket feature)
 cargo run --example websocket --features websocket
 ```

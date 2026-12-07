@@ -56,7 +56,11 @@ include = [
     "/src/ws/client.rs",
     "/src/ws/mod.rs",
     "/examples/basic.rs",
+    "/examples/candles_to_csv.rs",
+    "/examples/funding_history.rs",
+    "/examples/l4_order_book.rs",
     "/examples/levels_smoke.rs",
+    "/examples/liquidations.rs",
     "/examples/pagination.rs",
     "/examples/spot.rs",
     "/examples/websocket.rs",
@@ -106,6 +110,22 @@ wiremock = "0.5"
 [[example]]
 name = "basic"
 path = "examples/basic.rs"
+
+[[example]]
+name = "candles_to_csv"
+path = "examples/candles_to_csv.rs"
+
+[[example]]
+name = "funding_history"
+path = "examples/funding_history.rs"
+
+[[example]]
+name = "l4_order_book"
+path = "examples/l4_order_book.rs"
+
+[[example]]
+name = "liquidations"
+path = "examples/liquidations.rs"
 
 [[example]]
 name = "pagination"
