@@ -81,11 +81,10 @@ impl SportsCoverageParams {
 /// Filters, window and page for [`SportsEventsResource::list`] and
 /// [`SportsEventsResource::iterate`].
 ///
-/// Pass `next_cursor` back as `cursor` with every other field unchanged. A
-/// cursor is bound to the window it was issued for, so page with an
-/// explicit `start`: without one each request re-derives the default window
-/// from the current time. A `cursor` without `start` is refused with
-/// [`Error::InvalidParam`] before sending.
+/// To page, pass `next_cursor` back as `cursor` with the same filters.
+/// `start` and `end` can be left out on those pages, because the cursor
+/// carries the window; a different window sent with a cursor is refused
+/// with `invalid_cursor`.
 #[derive(Debug, Default, Clone)]
 pub struct SportsEventsParams {
     /// A league id from `client.sports.leagues.list()`, for example `nfl`.
@@ -99,7 +98,8 @@ pub struct SportsEventsParams {
     pub start: Option<Timestamp>,
     /// Latest scheduled start (default: 8 days after `start`).
     pub end: Option<Timestamp>,
-    /// The previous page's `next_cursor`, passed back unchanged.
+    /// The previous page's `next_cursor`, passed back unchanged with the same
+    /// filters. It carries the window.
     pub cursor: Option<String>,
     /// Events per page, 1 to 1,000 (default 100).
     pub limit: Option<i64>,
@@ -177,11 +177,10 @@ impl SportsOddsParams {
 /// Filters, window and page for [`SportsOddsResource::history`] and
 /// [`SportsOddsResource::iterate_history`].
 ///
-/// Pass `next_cursor` back as `cursor` with every other field unchanged. A
-/// cursor is bound to the window it was issued for, so page with an
-/// explicit `end`: without one each request ends at its own current time. A
-/// `cursor` without `end` is refused with [`Error::InvalidParam`] before
-/// sending.
+/// To page, pass `next_cursor` back as `cursor` with the same filters.
+/// `start` and `end` can be left out on those pages, because the cursor
+/// carries the window; a different window sent with a cursor is refused
+/// with `invalid_cursor`.
 #[derive(Debug, Default, Clone)]
 pub struct SportsOddsHistoryParams {
     /// Only this market (default: every market).
@@ -197,7 +196,8 @@ pub struct SportsOddsHistoryParams {
     pub start: Option<Timestamp>,
     /// Window end (default: now).
     pub end: Option<Timestamp>,
-    /// The previous page's `next_cursor`, passed back unchanged.
+    /// The previous page's `next_cursor`, passed back unchanged with the same
+    /// filters. It carries the window.
     pub cursor: Option<String>,
     /// Rows per page, 1 to 5,000 (default 1,000).
     pub limit: Option<i64>,
@@ -311,13 +311,6 @@ impl SportsEventsResource {
         &self,
         params: SportsEventsParams,
     ) -> Result<CursorResponse<Vec<SportsEvent>>> {
-        if params.cursor.is_some() && params.start.is_none() {
-            return Err(Error::InvalidParam(
-                "a sports events cursor is bound to the window it was issued for: send the \
-                 same explicit start (and end) on every page, or use iterate()"
-                    .to_string(),
-            ));
-        }
         let mut qp = params.query()?;
         if let Some(c) = &params.cursor {
             qp.push(("cursor", c.clone()));
@@ -331,10 +324,11 @@ impl SportsEventsResource {
     ///
     /// When `start` is `None` it is fixed to 24 hours before now, before the
     /// first request, and every page sends that same window. A `cursor` in
-    /// `params` resumes from that page. The pager stops only when a page
-    /// carries no `next_cursor`.
+    /// `params` resumes from that page; with a cursor and no `start`, no
+    /// window is added, because the cursor carries it. The pager stops only
+    /// when a page carries no `next_cursor`.
     pub fn iterate(&self, mut params: SportsEventsParams) -> Result<CursorPages<SportsEvent>> {
-        if params.start.is_none() {
+        if params.start.is_none() && params.cursor.is_none() {
             let now = chrono::Utc::now().timestamp_millis();
             params.start = Some(Timestamp::Millis((now - DAY_MS).max(0)));
         }
@@ -430,13 +424,6 @@ impl SportsOddsResource {
         params: SportsOddsHistoryParams,
     ) -> Result<CursorResponse<Vec<SportsOddsChange>>> {
         let id = event_segment(event_id)?;
-        if params.cursor.is_some() && params.end.is_none() {
-            return Err(Error::InvalidParam(
-                "a sports odds history cursor is bound to the window it was issued for: send \
-                 the same explicit end (and start) on every page, or use iterate_history()"
-                    .to_string(),
-            ));
-        }
         let mut qp = params.query()?;
         if let Some(c) = &params.cursor {
             qp.push(("cursor", c.clone()));
@@ -450,15 +437,16 @@ impl SportsOddsResource {
     ///
     /// When `end` is `None` it is fixed to the current time now, before the
     /// first request, and every page sends that same window. A `cursor` in
-    /// `params` resumes from that page. The pager stops only when a page
-    /// carries no `next_cursor`.
+    /// `params` resumes from that page; with a cursor and no `end`, no window
+    /// is added, because the cursor carries it. The pager stops only when a
+    /// page carries no `next_cursor`.
     pub fn iterate_history(
         &self,
         event_id: &str,
         mut params: SportsOddsHistoryParams,
     ) -> Result<CursorPages<SportsOddsChange>> {
         let id = event_segment(event_id)?;
-        if params.end.is_none() {
+        if params.end.is_none() && params.cursor.is_none() {
             params.end = Some(Timestamp::Millis(chrono::Utc::now().timestamp_millis()));
         }
         let qp = params.query()?;

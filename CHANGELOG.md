@@ -43,10 +43,12 @@ Sports odds, matched across venues.
   releases.
 
 `limit` is checked before sending and returns `Error::InvalidParam` when out
-of range (1 to 1,000 events, 1 to 5,000 history rows). A sports cursor is
-bound to its window, so a cursor without an explicit `start` (events) or
-`end` (history) returns `Error::InvalidParam` before sending; the pagers fix
-the window before the first request. An unknown event id returns
+of range (1 to 1,000 events, 1 to 5,000 history rows). To page the events
+and the odds history, pass `next_cursor` as `cursor` with the same filters;
+`start` and `end` can be left out, because the cursor carries the window, and
+a different window sent with a cursor is refused with `invalid_cursor`. The
+pagers fix the window before the first request, and add none when they
+resume from a cursor. An unknown event id returns
 `Error::Api` with `ErrorCode::NotFound`, and a venue that is not served
 returns `ErrorCode::InvalidParameter` with the served venues in
 `valid_values`. Every plan, Free included, can call every sports route, and

@@ -2042,10 +2042,11 @@ while let Some(page) = pages.next_page().await? {
   `false` and no prices, and `meta.notice` says why. A history window that overlaps
   a coverage gap names it in `meta.notice`.
 - **Paging.** `events.list()` pages up to 1,000 events (default 100) and
-  `odds.history()` up to 5,000 rows (default 1,000). A cursor is bound to the window
-  it was issued for, so page events with an explicit `start` and history with an
-  explicit `end`; a `cursor` without them returns `Error::InvalidParam` before
-  sending. `events.iterate()` and `odds.iterate_history()` fix the window for you.
+  `odds.history()` up to 5,000 rows (default 1,000). To page, pass `next_cursor` as
+  `cursor` with the same filters; `start` and `end` can be left out, because the
+  cursor carries the window, and a different window sent with a cursor is refused
+  with `invalid_cursor`. `events.iterate()` and `odds.iterate_history()` follow every
+  page for you.
 - **Errors.** An unknown event id returns `Error::Api` with `ErrorCode::NotFound`;
   a venue that is not served returns `ErrorCode::InvalidParameter` with the served
   venues in `valid_values`.

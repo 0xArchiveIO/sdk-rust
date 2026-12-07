@@ -364,8 +364,15 @@ async fn events_list_sends_every_filter_and_parses_the_page() {
 }
 
 #[tokio::test]
-async fn events_cursor_needs_an_explicit_start() {
-    let err = offline_client()
+async fn events_cursor_alone_is_sent_unchanged_without_a_window() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/sports/events"))
+        .respond_with(ok(json!([]), page_meta(0, None)))
+        .mount(&server)
+        .await;
+
+    let page = client(&server)
         .sports
         .events
         .list(SportsEventsParams {
@@ -374,8 +381,37 @@ async fn events_cursor_needs_an_explicit_start() {
             ..Default::default()
         })
         .await
-        .unwrap_err();
-    assert!(matches!(err, Error::InvalidParam(ref m) if m.contains("bound to the window")), "{err}");
+        .unwrap();
+
+    assert!(page.data.is_empty() && page.next_cursor.is_none());
+    let sent = requests(&server).await;
+    assert_eq!(sent, [("/v1/sports/events".to_string(), query(&[("league", "nfl"), ("cursor", "se1.abc")]))]);
+}
+
+#[tokio::test]
+async fn events_iterate_resuming_from_a_cursor_adds_no_window() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/sports/events"))
+        .respond_with(ok(json!([event("e0000000-0000-4000-8000-000000000002")]), page_meta(1, None)))
+        .mount(&server)
+        .await;
+
+    let events = client(&server)
+        .sports
+        .events
+        .iterate(SportsEventsParams {
+            cursor: Some("se1.p2".into()),
+            ..Default::default()
+        })
+        .unwrap()
+        .collect_all()
+        .await
+        .unwrap();
+
+    assert_eq!(events.len(), 1);
+    let sent = requests(&server).await;
+    assert_eq!(sent, [("/v1/sports/events".to_string(), query(&[("cursor", "se1.p2")]))]);
 }
 
 #[tokio::test]
@@ -726,21 +762,51 @@ async fn odds_history_sends_the_window_and_parses_rows() {
 }
 
 #[tokio::test]
-async fn odds_history_cursor_needs_an_explicit_end() {
-    let err = offline_client()
-        .sports
+async fn odds_history_cursor_alone_is_sent_unchanged_without_a_window() {
+    let server = MockServer::start().await;
+    let history = format!("/v1/sports/odds/{EVENT_ID}/history");
+    Mock::given(method("GET"))
+        .and(path(history.clone()))
+        .respond_with(ok(json!([]), page_meta(0, None)))
+        .mount(&server)
+        .await;
+
+    let sports = client(&server).sports;
+    sports
         .odds
         .history(
             EVENT_ID,
             SportsOddsHistoryParams {
-                start: Some("2026-12-07".into()),
                 cursor: Some("sh1.xyz".into()),
                 ..Default::default()
             },
         )
         .await
-        .unwrap_err();
-    assert!(matches!(err, Error::InvalidParam(ref m) if m.contains("bound to the window")), "{err}");
+        .unwrap();
+    sports
+        .odds
+        .iterate_history(
+            EVENT_ID,
+            SportsOddsHistoryParams {
+                market: Some(SportsMarketFilter::Spread),
+                venues: vec!["kalshi".into()],
+                cursor: Some("sh1.xyz".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .collect_all()
+        .await
+        .unwrap();
+
+    let sent = requests(&server).await;
+    assert_eq!(
+        sent,
+        [
+            (history.clone(), query(&[("cursor", "sh1.xyz")])),
+            (history, query(&[("market", "spread"), ("venues", "kalshi"), ("cursor", "sh1.xyz")])),
+        ]
+    );
 }
 
 #[tokio::test]
