@@ -3,7 +3,31 @@
 All notable changes to the `oxarchive` Rust SDK are tracked in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 
-## [1.19.0] - Unreleased
+## [1.20.0] - Unreleased
+
+Sports odds are not available yet, so the sports methods added in 1.19.0 are
+removed.
+
+### Removed
+- `client.sports` (`SportsResource`) and every method under it:
+  `leagues.list()`, `venues.list()`, `coverage.get()`, `events.list()`,
+  `events.iterate()`, `events.get()`, `odds.current()`, `odds.get()`,
+  `odds.history()` and `odds.iterate_history()`. The API does not serve
+  the sports routes, so these methods could only return an error.
+- The sports types and parameters (`SportsCoverageParams`, `SportsEvent`,
+  `SportsEventDetail`, `SportsEventOdds`, `SportsEventsParams`,
+  `SportsEventStatus`, `SportsFeeAdjusted`, `SportsFeeSchedule`,
+  `SportsGap`, `SportsLeague`, `SportsLines`, `SportsMarket`,
+  `SportsMarketFilter`, `SportsOdds`, `SportsOddsChange`,
+  `SportsOddsHistoryParams`, `SportsOddsParams`, `SportsOutcome`,
+  `SportsOutcomes`, `SportsTeam`, `SportsVenue`, `SportsVenueCoverage`,
+  `SportsVenueEvent`, `SportsVenueOdds`, `SportsVenueRef`), the
+  `Sports*Resource` types, and `ResponseMeta::event_id`.
+
+Code that uses any of these names must remove those uses. Nothing else
+changes.
+
+## [1.19.0] - 2026-12-07
 
 Sports odds, matched across venues.
 

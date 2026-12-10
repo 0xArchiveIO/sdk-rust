@@ -24,7 +24,6 @@ pub mod usdc_flows;
 pub mod breadth_ma;
 pub mod positioning;
 pub mod momentum;
-pub mod sports;
 
 pub use orderbook::OrderBookResource;
 pub use trades::TradesResource;
@@ -64,8 +63,3 @@ pub use usdc_flows::{UsdcFlowVolumeParams, UsdcFlowsParams, UsdcFlowsResource};
 pub use breadth_ma::{BreadthMaHistoryParams, BreadthMaResource};
 pub use positioning::PositioningResource;
 pub use momentum::{FactorsResource, MomentumResource, MomentumReturnsParams};
-pub use sports::{
-    SportsCoverageParams, SportsCoverageResource, SportsEventsParams, SportsEventsResource,
-    SportsLeaguesResource, SportsOddsHistoryParams, SportsOddsParams, SportsOddsResource,
-    SportsResource, SportsVenuesResource,
-};
