@@ -8,8 +8,7 @@
 //! Hyperliquid (core perps, Hyperliquid Spot, HIP-3 builder perps, and HIP-4
 //! outcome markets) and Lighter.
 //! Lighter has two deployments, mainnet (`client.lighter`) and Robinhood
-//! Chain (`client.rh_lighter`). Sports odds, matched across venues into one
-//! event per game, are on `client.sports`.
+//! Chain (`client.rh_lighter`).
 //!
 //! ## Quick start
 //!
@@ -174,37 +173,6 @@
 //! # }
 //! ```
 //!
-//! ## Sports odds
-//!
-//! `client.sports` reads the main game lines (moneyline, spread and total)
-//! matched across venues: `leagues.list()`, `venues.list()` (each venue's
-//! first served instant is `available_from`), `coverage.get()`,
-//! `events.list()` / `events.iterate()` / `events.get()`, and
-//! `odds.current()`, `odds.get()` (at a timestamp), `odds.history()` and
-//! `odds.iterate_history()`. Every plan can call them, Free included.
-//!
-//! ```no_run
-//! # use oxarchive::{OxArchive, SportsOddsHistoryParams, SportsOddsParams};
-//! # async fn example() -> oxarchive::Result<()> {
-//! # let client = OxArchive::new("key")?;
-//! let page = client.sports.events.list(Default::default()).await?;
-//! if let Some(event) = page.data.first() {
-//!     let now = client.sports.odds.current(&event.event_id, SportsOddsParams::default()).await?;
-//!     println!("as of {:?}: {} venues", now.meta.as_of, now.data.venues.len());
-//!     let mut changes = client
-//!         .sports
-//!         .odds
-//!         .iterate_history(&event.event_id, SportsOddsHistoryParams::default())?;
-//!     while let Some(page) = changes.next_page().await? {
-//!         for row in &page.data {
-//!             println!("{} {} {} {:?}", row.venue, row.market_type, row.side, row.prob);
-//!         }
-//!     }
-//! }
-//! # Ok(())
-//! # }
-//! ```
-//!
 //! ## Webhooks
 //!
 //! `client.webhooks` manages webhook delivery: the event catalog, plan
@@ -250,7 +218,7 @@
 //! replay:
 //!
 //! ```toml
-//! oxarchive = { version = "1.19", features = ["websocket"] }
+//! oxarchive = { version = "1.20", features = ["websocket"] }
 //! ```
 //!
 //! Live subscriptions cover the supported Hyperliquid channels and four
@@ -325,16 +293,6 @@ pub use resources::trade_intent::TradeIntentParams;
 pub use resources::usdc_flows::{UsdcFlowVolumeParams, UsdcFlowsParams};
 pub use resources::breadth_ma::BreadthMaHistoryParams;
 pub use resources::momentum::MomentumReturnsParams;
-pub use resources::sports::{
-    SportsCoverageParams, SportsEventsParams, SportsOddsHistoryParams, SportsOddsParams,
-    SportsResource,
-};
-pub use types::{
-    SportsEvent, SportsEventDetail, SportsEventOdds, SportsEventStatus, SportsFeeAdjusted,
-    SportsFeeSchedule, SportsGap, SportsLeague, SportsLines, SportsMarket, SportsMarketFilter,
-    SportsOdds, SportsOddsChange, SportsOutcome, SportsOutcomes, SportsTeam, SportsVenue,
-    SportsVenueCoverage, SportsVenueEvent, SportsVenueOdds, SportsVenueRef,
-};
 pub use types::{
     BreadthMaCounts, BreadthMaDistance, BreadthMaLength, BreadthMaReading, PositioningReading,
     PositioningWindow, TradeIntentBucket, TradeIntentInterval, UsdcFlowEvent, UsdcFlowKind,

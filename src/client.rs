@@ -5,7 +5,7 @@ use std::time::Duration;
 use crate::error::{self, Error};
 use crate::exchanges::{HyperliquidClient, LighterClient, RhLighterClient};
 use crate::http::{HttpClient, HttpConfig};
-use crate::resources::{DataQualityResource, SportsResource, Web3Resource, WebhooksResource};
+use crate::resources::{DataQualityResource, Web3Resource, WebhooksResource};
 use crate::types::{Capability, SymbolEntry, SymbolsResponse};
 
 pub use crate::http::{API_VERSION, API_VERSION_HEADER};
@@ -125,7 +125,6 @@ impl ClientBuilder {
             lighter: LighterClient::new(http.clone()),
             rh_lighter: RhLighterClient::new(http.clone()),
             data_quality: DataQualityResource::new(http.clone()),
-            sports: SportsResource::new(http.clone()),
             webhooks: WebhooksResource::new(http.clone()),
             web3: Web3Resource::new(http),
         })
@@ -173,11 +172,6 @@ pub struct OxArchive {
     pub rh_lighter: RhLighterClient,
     /// Data quality monitoring.
     pub data_quality: DataQualityResource,
-    /// Sports odds matched across venues: leagues, venues, coverage, events
-    /// and each venue's prices for an event, now, at an instant or every
-    /// change over a window. `client.sports.venues.list()` gives each
-    /// venue's first served instant.
-    pub sports: SportsResource,
     /// Webhook management: the event catalog, plan limits, endpoints,
     /// deliveries, subscriptions, previews and watched wallets. Verify the
     /// deliveries that arrive with [`crate::webhook_signature`].
