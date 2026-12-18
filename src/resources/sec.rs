@@ -1,7 +1,7 @@
 //! SEC EDGAR filings and financial facts: filings from 1980, each with its
-//! acceptance time to the second, each company's reported XBRL values as known
-//! at any past time, and the companies with their Hyperliquid markets. Source: SEC
-//! EDGAR.
+//! acceptance time to the second, the text of each filing's documents, each
+//! company's reported XBRL values as known at any past time, and the
+//! companies with their Hyperliquid markets. Source: SEC EDGAR.
 //!
 //! The filings of companies with a HIP-3 market, each with what the perp did
 //! after it, are on `client.hyperliquid.hip3.filings` ([`Hip3FilingsResource`]).
@@ -10,7 +10,8 @@ use crate::error::{Error, Result};
 use crate::http::HttpClient;
 use crate::resources::pages::CursorPages;
 use crate::types::{
-    CursorResponse, Hip3Filing, MetaResponse, SecCompany, SecFact, SecFiling, Timestamp,
+    CursorResponse, Hip3Filing, MetaResponse, SecCompany, SecDocument, SecDocumentFormat,
+    SecDocumentText, SecFact, SecFiling, Timestamp,
 };
 
 /// The largest `limit` [`SecFilingsResource::list`] and
@@ -19,6 +20,14 @@ pub const SEC_FILINGS_MAX_LIMIT: i64 = 200;
 
 /// The largest `limit` [`SecCompaniesResource::list`] accepts.
 pub const SEC_COMPANIES_MAX_LIMIT: i64 = 100;
+
+/// The smallest `limit` (characters per call) [`SecFilingsResource::document`]
+/// accepts.
+pub const SEC_DOCUMENT_MIN_LIMIT: i64 = 1_000;
+
+/// The largest `limit` (characters per call) [`SecFilingsResource::document`]
+/// accepts, and the API's default.
+pub const SEC_DOCUMENT_MAX_LIMIT: i64 = 1_000_000;
 
 const PREFIX: &str = "/v1/sec";
 const HIP3_FILINGS_PATH: &str = "/v1/hyperliquid/hip3/filings";
@@ -273,6 +282,54 @@ impl SecFactsParams {
     }
 }
 
+/// Format and page for [`SecFilingsResource::document`] and
+/// [`SecFilingsResource::document_text`].
+///
+/// To page, pass `next_cursor` back as `cursor`, with the same `format`.
+#[derive(Debug, Default, Clone)]
+pub struct SecDocumentParams {
+    /// [`SecDocumentFormat::Text`] (the API's default) or
+    /// [`SecDocumentFormat::Original`].
+    pub format: Option<SecDocumentFormat>,
+    /// Characters of text per call, 1,000 to 1,000,000 (default 1,000,000).
+    pub limit: Option<i64>,
+    /// The previous page's `next_cursor`, passed back unchanged.
+    pub cursor: Option<String>,
+}
+
+impl SecDocumentParams {
+    /// The query without the cursor.
+    fn query(&self) -> Result<Vec<(&'static str, String)>> {
+        match self.limit {
+            Some(l) if !(SEC_DOCUMENT_MIN_LIMIT..=SEC_DOCUMENT_MAX_LIMIT).contains(&l) => {
+                return Err(Error::InvalidParam(format!(
+                    "SEC document limit must be between {SEC_DOCUMENT_MIN_LIMIT} and {SEC_DOCUMENT_MAX_LIMIT} characters"
+                )))
+            }
+            _ => {}
+        }
+        let mut qp = vec![];
+        if let Some(f) = self.format {
+            qp.push(("format", f.as_str().to_string()));
+        }
+        if let Some(l) = self.limit {
+            qp.push(("limit", l.to_string()));
+        }
+        Ok(qp)
+    }
+}
+
+/// The `{seq}` path segment.
+fn seq_segment(seq: u32) -> Result<u32> {
+    if seq == 0 {
+        return Err(Error::InvalidParam(
+            "seq must be a document sequence number from client.sec.filings.documents() (1 is the filing itself)"
+                .to_string(),
+        ));
+    }
+    Ok(seq)
+}
+
 /// Search and page for [`SecCompaniesResource::list`].
 #[derive(Debug, Default, Clone)]
 pub struct SecCompaniesParams {
@@ -306,7 +363,8 @@ fn pin_end(end: &mut Option<Timestamp>, cursor: &Option<String>) {
     }
 }
 
-/// SEC EDGAR filings, as `client.sec.filings`.
+/// SEC EDGAR filings and the text of their documents, as
+/// `client.sec.filings`.
 ///
 /// One item per filing with every filer, newest first by acceptance time
 /// (to the second, UTC). For filings loaded from SEC's archive (everything
@@ -368,6 +426,93 @@ impl SecFilingsResource {
     pub async fn get(&self, accession: &str) -> Result<SecFiling> {
         let a = accession_segment(accession)?;
         self.http.get(&format!("{PREFIX}/filings/{a}"), &[]).await
+    }
+
+    /// List every document of a filing by sequence
+    /// (`GET /v1/sec/filings/{accession}/documents`): the filing itself
+    /// (`seq` 1), its exhibits and attachments, each with whether its text is
+    /// held, its length in characters and SEC's own copy (`url`).
+    ///
+    /// Text is held for HTML, XML and plain-text documents; attachments,
+    /// raw XBRL and asset-level data are listed with `text_omitted` saying
+    /// why. A filing whose text is not held yet is an empty list with
+    /// `meta.notice` (and `meta.coverage_from` for a filing older than the
+    /// text archive). An unknown accession number is refused with HTTP 404
+    /// ([`crate::ErrorCode::NotFound`]). Not paged.
+    pub async fn documents(&self, accession: &str) -> Result<MetaResponse<Vec<SecDocument>>> {
+        let a = accession_segment(accession)?;
+        self.http
+            .get_with_cursor(&format!("{PREFIX}/filings/{a}/documents"), &[])
+            .await
+    }
+
+    /// Get one page of a document's text
+    /// (`GET /v1/sec/filings/{accession}/documents/{seq}`): up to `limit`
+    /// characters, with `next_cursor` and `has_more` for the rest.
+    ///
+    /// [`SecDocumentFormat::Text`] (the default) takes the markup out;
+    /// [`SecDocumentFormat::Original`] returns the document as filed. A
+    /// document whose text is not held (an attachment, raw XBRL, asset-level
+    /// data, an empty document) is refused with HTTP 404
+    /// ([`crate::ErrorCode::NotFound`]), and the message names SEC's copy.
+    pub async fn document(
+        &self,
+        accession: &str,
+        seq: u32,
+        params: SecDocumentParams,
+    ) -> Result<CursorResponse<SecDocumentText>> {
+        let a = accession_segment(accession)?;
+        let seq = seq_segment(seq)?;
+        let mut qp = params.query()?;
+        if let Some(c) = &params.cursor {
+            qp.push(("cursor", c.clone()));
+        }
+        self.http
+            .get_with_cursor(&format!("{PREFIX}/filings/{a}/documents/{seq}"), &qp)
+            .await
+    }
+
+    /// Read a document's whole text, following `next_cursor` from
+    /// `params.cursor` (the start when `None`) until a page carries none.
+    ///
+    /// Returns the first page with `text` holding every page joined and
+    /// `length` its length in characters. Each page is one call, so a long
+    /// document read with a small `limit` costs one credit per page; the
+    /// default `limit` (1,000,000 characters) reads most documents in one
+    /// call.
+    pub async fn document_text(
+        &self,
+        accession: &str,
+        seq: u32,
+        params: SecDocumentParams,
+    ) -> Result<SecDocumentText> {
+        let page = self.document(accession, seq, params.clone()).await?;
+        let mut sent = params.cursor.clone();
+        let mut next = page.next_cursor;
+        let mut whole = page.data;
+        while let Some(cursor) = next {
+            if sent.as_deref() == Some(cursor.as_str()) {
+                return Err(Error::Deserialize(format!(
+                    "the API returned the cursor {cursor} for the request that sent it; \
+                     stopping rather than requesting the same page again"
+                )));
+            }
+            let more = self
+                .document(
+                    accession,
+                    seq,
+                    SecDocumentParams {
+                        cursor: Some(cursor.clone()),
+                        ..params.clone()
+                    },
+                )
+                .await?;
+            whole.text.push_str(&more.data.text);
+            whole.length += more.data.length;
+            sent = Some(cursor);
+            next = more.next_cursor;
+        }
+        Ok(whole)
     }
 }
 
@@ -464,7 +609,8 @@ impl SecCompaniesResource {
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct SecResource {
-    /// Filings, and one filing by accession number.
+    /// Filings, one filing by accession number, and the text of a filing's
+    /// documents.
     pub filings: SecFilingsResource,
     /// Each company's reported XBRL values, as known at any past time.
     pub facts: SecFactsResource,

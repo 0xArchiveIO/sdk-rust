@@ -210,7 +210,9 @@
 //!
 //! `client.sec` reads SEC EDGAR filings from 1980, each with its acceptance
 //! time to the second (`filings.list()`, `filings.iterate()`,
-//! `filings.get()`), each company's reported XBRL values as known at any past time
+//! `filings.get()`), the text of each filing's documents
+//! (`filings.documents()`, `filings.document()`, `filings.document_text()`),
+//! each company's reported XBRL values as known at any past time
 //! (`facts.history()`, with `as_of`), and companies by CIK, ticker or name
 //! (`companies.list()`). `client.hyperliquid.hip3.filings` lists the
 //! filings of companies with a HIP-3 market, each with what the perp did
@@ -297,7 +299,7 @@
 //! replay:
 //!
 //! ```toml
-//! oxarchive = { version = "1.22", features = ["websocket"] }
+//! oxarchive = { version = "1.23", features = ["websocket"] }
 //! ```
 //!
 //! Live subscriptions cover the supported Hyperliquid channels and four
@@ -373,11 +375,13 @@ pub use resources::usdc_flows::{UsdcFlowVolumeParams, UsdcFlowsParams};
 pub use resources::breadth_ma::BreadthMaHistoryParams;
 pub use resources::momentum::MomentumReturnsParams;
 pub use resources::sec::{
-    Hip3FilingsParams, SecCompaniesParams, SecFactsParams, SecFilingsParams, SecResource,
+    Hip3FilingsParams, SecCompaniesParams, SecDocumentParams, SecFactsParams, SecFilingsParams,
+    SecResource,
 };
 pub use types::{
-    Hip3Filing, Hip3FilingMarket, SecCompany, SecCompanyMarket, SecFact, SecFiling,
-    SecFilingCompany, SecItem, SecReaction, SecReactionPoint,
+    Hip3Filing, Hip3FilingMarket, SecCompany, SecCompanyMarket, SecDocument, SecDocumentFormat,
+    SecDocumentMarkup, SecDocumentText, SecFact, SecFiling, SecFilingCompany, SecItem,
+    SecReaction, SecReactionPoint, SecTextOmitted,
 };
 pub use resources::sports::{
     SportsCoverageParams, SportsEventsParams, SportsOddsHistoryParams, SportsOddsParams,

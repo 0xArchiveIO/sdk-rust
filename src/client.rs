@@ -182,11 +182,12 @@ pub struct OxArchive {
     /// venue's first served instant.
     pub sports: SportsResource,
     /// SEC EDGAR filings and financial facts: filings from 1980, each with
-    /// its acceptance time to the second, each company's reported XBRL
-    /// values as known at any past time, and the companies with their
-    /// Hyperliquid markets. The filings of companies with a HIP-3 market, with what
-    /// each perp did after them, are on `client.hyperliquid.hip3.filings`.
-    /// Build, Pro, Scale and Enterprise plans. Source: SEC EDGAR.
+    /// its acceptance time to the second, and the text of their documents,
+    /// each company's reported XBRL values as known at any past time, and
+    /// the companies with their Hyperliquid markets. The filings of
+    /// companies with a HIP-3 market, with what each perp did after them,
+    /// are on `client.hyperliquid.hip3.filings`. Build, Pro, Scale and
+    /// Enterprise plans. Source: SEC EDGAR.
     pub sec: SecResource,
     /// Webhook management: the event catalog, plan limits, endpoints,
     /// deliveries, subscriptions, previews and watched wallets. Verify the
