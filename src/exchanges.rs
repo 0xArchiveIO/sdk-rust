@@ -6,7 +6,8 @@ use crate::http::HttpClient;
 use crate::resources::cvd::fetch_cvd;
 use crate::resources::trades::RecentTradesParams;
 use crate::resources::{
-    BreadthMaResource, BreadthResource, CandlesResource, FactorsResource, PositioningResource,
+    BreadthMaResource, BreadthResource, CandlesResource, FactorsResource, Hip3FilingsResource,
+    PositioningResource,
     TradeIntentResource,
     UsdcFlowsResource, CvdParams, FundingResource, Hip3InstrumentsResource,
     Hip4InstrumentsResource, InstrumentsResource, L2OrderBookResource, L3OrderBookResource,
@@ -205,6 +206,10 @@ pub struct Hip3Client {
     pub oracle: OracleResource,
     /// Wallet classification: precomputed daily behavior metrics.
     pub wallets: WalletsResource,
+    /// SEC EDGAR filings of companies with a HIP-3 market, each with what
+    /// the perp did after it (Build, Pro, Scale and Enterprise plans).
+    /// Source: SEC EDGAR.
+    pub filings: Hip3FilingsResource,
 }
 
 impl Hip3Client {
@@ -233,6 +238,7 @@ impl Hip3Client {
             positions: PositionsResource::new(http.clone(), prefix),
             oracle: OracleResource::new(http.clone(), prefix),
             wallets: WalletsResource::new(http.clone(), prefix),
+            filings: Hip3FilingsResource::new(http.clone()),
             http,
         }
     }

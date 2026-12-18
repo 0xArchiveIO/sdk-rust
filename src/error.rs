@@ -55,8 +55,8 @@ pub enum ErrorCode {
     /// The credentials do not grant access to this resource, or the plan does
     /// not include it: the `mempool` WebSocket channel on plans other than
     /// Pro, Scale and Enterprise, and the trade intent, USDC flow,
-    /// moving-average breadth and positioning routes on plans other than
-    /// Build, Pro, Scale and Enterprise. A plan refusal from a REST route
+    /// moving-average breadth, positioning, momentum and SEC EDGAR routes on
+    /// plans other than Build, Pro, Scale and Enterprise. A plan refusal from a REST route
     /// carries [`PlanRequired`] ([`Error::plan_required`]).
     Forbidden,
     /// The monthly credits are spent.
@@ -214,7 +214,7 @@ impl<'de> serde::Deserialize<'de> for ErrorCode {
 #[non_exhaustive]
 pub struct PlanRequired {
     /// The datatype refused, for example `usdc_flows`, `trade_intent`,
-    /// `breadth_ma` or `positioning`.
+    /// `breadth_ma`, `positioning`, `sec_filings` or `sec_facts`.
     pub datatype: Option<String>,
     /// The plans that include it, for example `["build", "pro", "scale",
     /// "enterprise"]`.

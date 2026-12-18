@@ -5,7 +5,9 @@ use std::time::Duration;
 use crate::error::{self, Error};
 use crate::exchanges::{HyperliquidClient, LighterClient, RhLighterClient};
 use crate::http::{HttpClient, HttpConfig};
-use crate::resources::{DataQualityResource, SportsResource, Web3Resource, WebhooksResource};
+use crate::resources::{
+    DataQualityResource, SecResource, SportsResource, Web3Resource, WebhooksResource,
+};
 use crate::types::{Capability, SymbolEntry, SymbolsResponse};
 
 pub use crate::http::{API_VERSION, API_VERSION_HEADER};
@@ -126,6 +128,7 @@ impl ClientBuilder {
             rh_lighter: RhLighterClient::new(http.clone()),
             data_quality: DataQualityResource::new(http.clone()),
             sports: SportsResource::new(http.clone()),
+            sec: SecResource::new(http.clone()),
             webhooks: WebhooksResource::new(http.clone()),
             web3: Web3Resource::new(http),
         })
@@ -178,6 +181,13 @@ pub struct OxArchive {
     /// recorded change over a window. `client.sports.venues.list()` gives each
     /// venue's first served instant.
     pub sports: SportsResource,
+    /// SEC EDGAR filings and financial facts: every company's filings with
+    /// their exact acceptance time, each company's reported XBRL values as
+    /// known at any past time, and the companies with their Hyperliquid
+    /// markets. The filings of companies with a HIP-3 market, with what
+    /// each perp did after them, are on `client.hyperliquid.hip3.filings`.
+    /// Build, Pro, Scale and Enterprise plans. Source: SEC EDGAR.
+    pub sec: SecResource,
     /// Webhook management: the event catalog, plan limits, endpoints,
     /// deliveries, subscriptions, previews and watched wallets. Verify the
     /// deliveries that arrive with [`crate::webhook_signature`].

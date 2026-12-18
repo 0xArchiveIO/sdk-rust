@@ -4947,6 +4947,285 @@ pub struct SportsOddsChange {
     pub block_time_ms: Option<i64>,
 }
 
+// ---------------------------------------------------------------------------
+// SEC EDGAR filings and financial facts
+// ---------------------------------------------------------------------------
+
+/// A Form 8-K item a filing carries.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SecItem {
+    /// The item code, for example `2.02`.
+    pub code: String,
+    /// SEC's title of the item, for example `Results of Operations and
+    /// Financial Condition`; `None` for a code SEC does not name.
+    #[serde(default)]
+    pub title: Option<String>,
+}
+
+/// A company that filed (or is named on) a filing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SecFilingCompany {
+    /// The company's CIK.
+    pub cik: u64,
+    /// SEC's name of the company.
+    pub name: String,
+}
+
+/// One SEC EDGAR filing with every filer, from `client.sec.filings`.
+///
+/// Times are RFC 3339 UTC with a Unix-millisecond twin, `None` where unknown.
+/// `accepted_at` is when EDGAR accepted the filing, to the second; filings
+/// before 2001 carry SEC's placeholder of midnight Eastern rather than an
+/// exact time. `observed_at` is when 0xArchive first held the filing; for
+/// filings loaded from SEC's archive it equals `accepted_at`.
+///
+/// More fields may be added in minor releases, so the struct cannot be
+/// built with a literal outside this crate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SecFiling {
+    /// The accession number, for example `0001045810-26-000088`.
+    pub accession: String,
+    /// The form type as SEC writes it, for example `8-K`, `10-Q` or `4`.
+    pub form: String,
+    /// The Form 8-K items, with SEC's titles. Empty for other forms.
+    #[serde(default)]
+    pub items: Vec<SecItem>,
+    /// When EDGAR accepted the filing, RFC 3339 UTC.
+    #[serde(default)]
+    pub accepted_at: Option<String>,
+    /// `accepted_at` in Unix milliseconds.
+    #[serde(default)]
+    pub accepted_at_ms: Option<i64>,
+    /// SEC's filing date (`YYYY-MM-DD`).
+    pub filed_date: String,
+    /// The period the filing reports on (`YYYY-MM-DD`), where it has one.
+    #[serde(default)]
+    pub period_of_report: Option<String>,
+    /// When 0xArchive first held the filing, RFC 3339 UTC.
+    #[serde(default)]
+    pub observed_at: Option<String>,
+    /// `observed_at` in Unix milliseconds.
+    #[serde(default)]
+    pub observed_at_ms: Option<i64>,
+    /// Every filer, by CIK.
+    #[serde(default)]
+    pub companies: Vec<SecFilingCompany>,
+    /// The primary document's file name. `None` until known: a filing just
+    /// received carries it after SEC's next nightly archive.
+    #[serde(default)]
+    pub primary_document: Option<String>,
+    /// The filing's size in bytes, where known.
+    #[serde(default)]
+    pub size_bytes: Option<u64>,
+    /// Whether the filing carries XBRL, where known.
+    #[serde(default)]
+    pub is_xbrl: Option<bool>,
+    /// Whether the filing carries inline XBRL, where known.
+    #[serde(default)]
+    pub is_inline_xbrl: Option<bool>,
+    /// The primary document on sec.gov, where known.
+    #[serde(default)]
+    pub url: Option<String>,
+    /// The filing's index page on sec.gov.
+    pub index_url: String,
+}
+
+/// One point of a HIP-3 perp's reaction to a filing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SecReactionPoint {
+    /// The point, RFC 3339 UTC.
+    #[serde(default)]
+    pub time: Option<String>,
+    /// `time` in Unix milliseconds.
+    #[serde(default)]
+    pub time_ms: Option<i64>,
+    /// The order book's mid at or before the point; `None` where the book
+    /// had no mid within 15 minutes before it, or the point has not passed
+    /// yet. Never 0 for a missing price.
+    #[serde(default)]
+    pub mid: Option<f64>,
+    /// When the book snapshot read was taken, RFC 3339 UTC.
+    #[serde(default)]
+    pub book_time: Option<String>,
+    /// `book_time` in Unix milliseconds.
+    #[serde(default)]
+    pub book_time_ms: Option<i64>,
+    /// The move from the mid at acceptance, in percent, rounded to 2
+    /// decimals; `None` when either mid is missing. Not sent on the `at`
+    /// point.
+    #[serde(default)]
+    pub move_pct: Option<f64>,
+}
+
+/// What a HIP-3 perp did after its company's filing: the order book's mid at
+/// acceptance and at +5 minutes, +1 hour, +24 hours and the next regular US
+/// equity open (09:30 ET).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SecReaction {
+    /// `measuring` until every point has passed, then `final`.
+    pub status: String,
+    /// The mid at acceptance.
+    pub at: SecReactionPoint,
+    /// +5 minutes (`5m`).
+    #[serde(rename = "5m")]
+    pub after_5m: SecReactionPoint,
+    /// +1 hour (`1h`).
+    #[serde(rename = "1h")]
+    pub after_1h: SecReactionPoint,
+    /// +24 hours (`24h`).
+    #[serde(rename = "24h")]
+    pub after_24h: SecReactionPoint,
+    /// The next regular US equity open after acceptance, 09:30 ET.
+    pub next_open: SecReactionPoint,
+    /// When it was measured, RFC 3339 UTC.
+    #[serde(default)]
+    pub measured_at: Option<String>,
+}
+
+impl SecReaction {
+    /// Whether every point has passed and been measured (`status` is
+    /// `final`).
+    pub fn is_final(&self) -> bool {
+        self.status == "final"
+    }
+}
+
+/// A HIP-3 market of a filing's company, with the perp's reaction.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Hip3FilingMarket {
+    /// The HIP-3 market, for example `xyz:NVDA`.
+    pub symbol: String,
+    /// The CIK of the filer the market belongs to.
+    pub cik: u64,
+    /// The perp's reaction; `None` until it has been measured.
+    #[serde(default)]
+    pub reaction: Option<SecReaction>,
+}
+
+/// A filing of a company with a HIP-3 market, from
+/// `client.hyperliquid.hip3.filings`: the filing as `client.sec.filings`
+/// returns it, plus its HIP-3 markets and each perp's reaction.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Hip3Filing {
+    /// The filing.
+    #[serde(flatten)]
+    pub filing: SecFiling,
+    /// The HIP-3 markets of its companies (only `symbol`'s when one was
+    /// asked for), each with its reaction.
+    #[serde(default)]
+    pub markets: Vec<Hip3FilingMarket>,
+}
+
+/// A company's reported value of one XBRL concept for one period, from
+/// `client.sec.facts.history()`.
+///
+/// `value` is the report chosen for the period: the latest from filings
+/// accepted by `as_of`. `first_value` and `first_accession` are the
+/// period's first report and `reports` counts the reports known by then, so
+/// a `value` that differs from `first_value` was restated.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SecFact {
+    /// The taxonomy, for example `us-gaap`, `ifrs-full` or `dei`.
+    pub taxonomy: String,
+    /// The concept, for example `NetIncomeLoss`.
+    pub concept: String,
+    /// The unit, for example `USD`, `USD/shares` or `shares`.
+    pub unit: String,
+    /// The period's first day (`YYYY-MM-DD`); `None` for an instant, such
+    /// as a balance-sheet value.
+    #[serde(default)]
+    pub period_start: Option<String>,
+    /// The period's last day, or the instant (`YYYY-MM-DD`).
+    pub period_end: String,
+    /// The value reported, in `unit`.
+    pub value: f64,
+    /// The accession number of the filing that reported `value`.
+    pub accession: String,
+    /// That filing's form type.
+    pub form: String,
+    /// The fiscal year of that filing, as SEC tags it.
+    #[serde(default)]
+    pub fy: Option<i64>,
+    /// The fiscal period of that filing (`Q1`, `Q2`, `Q3`, `FY`).
+    #[serde(default)]
+    pub fp: Option<String>,
+    /// That filing's filing date (`YYYY-MM-DD`).
+    pub filed_date: String,
+    /// SEC's calendar frame for the value (`CY2016Q1`), where it has one.
+    #[serde(default)]
+    pub frame: Option<String>,
+    /// When that filing was accepted, RFC 3339 UTC.
+    #[serde(default)]
+    pub accepted_at: Option<String>,
+    /// `accepted_at` in Unix milliseconds.
+    #[serde(default)]
+    pub accepted_at_ms: Option<i64>,
+    /// The reports of this period known by `as_of`.
+    pub reports: u64,
+    /// The period's first-reported value.
+    pub first_value: f64,
+    /// The accession number of the filing that first reported it.
+    pub first_accession: String,
+}
+
+impl SecFact {
+    /// Whether the period was restated by `as_of`: its value differs from
+    /// the first-reported one.
+    pub fn is_restated(&self) -> bool {
+        self.value != self.first_value
+    }
+}
+
+/// A Hyperliquid market of an SEC company.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SecCompanyMarket {
+    /// The venue, for example `hip3`.
+    pub venue: String,
+    /// The market, for example `xyz:NVDA`.
+    pub symbol: String,
+}
+
+/// A company in SEC EDGAR, from `client.sec.companies.list()`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SecCompany {
+    /// The company's CIK.
+    pub cik: u64,
+    /// SEC's name of the company.
+    pub name: String,
+    /// Its tickers, as SEC lists them.
+    #[serde(default)]
+    pub tickers: Vec<String>,
+    /// The exchanges of those tickers.
+    #[serde(default)]
+    pub exchanges: Vec<String>,
+    /// SEC's entity type, for example `operating`.
+    #[serde(default)]
+    pub entity_type: String,
+    /// The SIC code.
+    #[serde(default)]
+    pub sic: String,
+    /// The SIC code's description.
+    #[serde(default)]
+    pub sic_description: String,
+    /// The company's former names.
+    #[serde(default)]
+    pub former_names: Vec<String>,
+    /// Its Hyperliquid markets, from the curated company map. Empty when it
+    /// has none.
+    #[serde(default)]
+    pub markets: Vec<SecCompanyMarket>,
+}
+
 #[cfg(test)]
 mod lighter_live_payload_tests {
     use super::LighterLiveData;
