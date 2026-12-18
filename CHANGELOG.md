@@ -3,6 +3,39 @@
 All notable changes to the `oxarchive` Rust SDK are tracked in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.21.0] - 2026-12-19
+
+Sports odds, matched across venues, on every plan.
+
+### Upgrading from 1.20
+
+- **A new field on `Error::Api`.** It gains `merged_into`
+  (`Option<Box<String>>`). A pattern that names every `Error::Api` field
+  needs `merged_into` or `..`, and code that builds `Error::Api` with a
+  struct literal needs `merged_into: None`. Patterns with `..` and the
+  accessors are unchanged.
+
+### Added
+- `client.sports` (`SportsResource`), with the leagues, venues, coverage,
+  events and odds resources first described under 1.19.0 below, unchanged:
+  `leagues.list()`, `venues.list()`, `coverage.get()`, `events.list()`,
+  `events.iterate()`, `events.get()`, `odds.current()`, `odds.get()`,
+  `odds.history()` and `odds.iterate_history()`, the `Sports*` types and
+  parameters, and `ResponseMeta::event_id`.
+- The venues are Hyperliquid HIP-4 (`hip4`), Kalshi (`kalshi`), Polymarket
+  (`polymarket`) and Polymarket US (`polymarket_us`).
+  `client.sports.venues.list()` returns the venues served and the first
+  instant each is served (`available_from`), and
+  `client.sports.coverage.get()` returns each venue's coverage gaps.
+- `Error::merged_into()`: on the HTTP 404 (`not_found`) for a sports event
+  that was merged into another event, the id to use instead, from the
+  error's `merged_into`. `None` for every other error.
+
+Every plan, Free included, can call every sports route, and Free reads the
+most recent 30 days. The catalogs, one event and the odds at an instant cost
+1 credit per call; history costs 1 credit per 1,000 rows, at least 1 per
+call.
+
 ## [1.20.1] - 2026-12-16
 
 Documentation only. No code changes.

@@ -132,6 +132,10 @@ pub struct ResponseMeta {
     /// `hip4`, `spot`, `lighter` or `rh-lighter`.
     #[serde(default)]
     pub venue: Option<String>,
+    /// The canonical sports event a per-event sports route answered for
+    /// (`client.sports.events.get()` and `client.sports.odds`).
+    #[serde(default)]
+    pub event_id: Option<String>,
     /// Instant the returned state describes: the snapshot tick, the hour, or
     /// the requested as-of time. Taken from the data, never the request time.
     #[serde(default)]
@@ -4293,6 +4297,652 @@ pub struct WebhookEstimateBasis {
     /// What qualifies the numbers, when anything does.
     #[serde(default)]
     pub note: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// Sports odds
+// ---------------------------------------------------------------------------
+
+/// The markets the sports odds routes can filter to (`market`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SportsMarketFilter {
+    /// The game winner, 2-way and 3-way (`moneyline`).
+    Moneyline,
+    /// The point spread (`spread`).
+    Spread,
+    /// The game total (`total`).
+    Total,
+}
+
+impl SportsMarketFilter {
+    /// Every market filter.
+    pub const ALL: [SportsMarketFilter; 3] = [
+        SportsMarketFilter::Moneyline,
+        SportsMarketFilter::Spread,
+        SportsMarketFilter::Total,
+    ];
+
+    /// The wire value: `moneyline`, `spread` or `total`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            SportsMarketFilter::Moneyline => "moneyline",
+            SportsMarketFilter::Spread => "spread",
+            SportsMarketFilter::Total => "total",
+        }
+    }
+
+    /// The market filter for a wire value, or `None` for any other value.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|m| m.as_str() == value)
+    }
+}
+
+/// Which lines the odds at an instant return (`lines`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SportsLines {
+    /// Each market's main line only (`main`), the API's default.
+    Main,
+    /// Every line, each marked `main` or not (`all`).
+    All,
+}
+
+impl SportsLines {
+    /// Every value.
+    pub const ALL: [SportsLines; 2] = [SportsLines::Main, SportsLines::All];
+
+    /// The wire value: `main` or `all`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            SportsLines::Main => "main",
+            SportsLines::All => "all",
+        }
+    }
+
+    /// The value for a wire value, or `None` for any other value.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|l| l.as_str() == value)
+    }
+}
+
+/// Which outcomes the sports odds routes return (`outcomes`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SportsOutcomes {
+    /// Only the outcomes on a canonical line (`canonical`), the API's
+    /// default.
+    Canonical,
+    /// Also the outcomes that are not (`all`): the NO side of a moneyline,
+    /// of a 3-way market, or at a line that can push. They come in each
+    /// venue's `other_outcomes` and as history rows.
+    All,
+}
+
+impl SportsOutcomes {
+    /// Every value.
+    pub const ALL: [SportsOutcomes; 2] = [SportsOutcomes::Canonical, SportsOutcomes::All];
+
+    /// The wire value: `canonical` or `all`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            SportsOutcomes::Canonical => "canonical",
+            SportsOutcomes::All => "all",
+        }
+    }
+
+    /// The value for a wire value, or `None` for any other value.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|o| o.as_str() == value)
+    }
+}
+
+/// The status of a canonical sports event (`status`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SportsEventStatus {
+    /// `scheduled`
+    Scheduled,
+    /// `live`
+    Live,
+    /// `final`
+    Final,
+    /// `postponed`
+    Postponed,
+    /// `cancelled`
+    Cancelled,
+}
+
+impl SportsEventStatus {
+    /// Every status.
+    pub const ALL: [SportsEventStatus; 5] = [
+        SportsEventStatus::Scheduled,
+        SportsEventStatus::Live,
+        SportsEventStatus::Final,
+        SportsEventStatus::Postponed,
+        SportsEventStatus::Cancelled,
+    ];
+
+    /// The wire value, for example `scheduled`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            SportsEventStatus::Scheduled => "scheduled",
+            SportsEventStatus::Live => "live",
+            SportsEventStatus::Final => "final",
+            SportsEventStatus::Postponed => "postponed",
+            SportsEventStatus::Cancelled => "cancelled",
+        }
+    }
+
+    /// The status for a wire value, or `None` for any other value.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.as_str() == value)
+    }
+}
+
+/// A league at least one served venue lists, from
+/// `client.sports.leagues.list()`.
+///
+/// More fields may be added in minor releases, so the struct cannot be
+/// built with a literal outside this crate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsLeague {
+    /// The league id, for example `nfl`. Pass it as `league` to
+    /// `client.sports.events.list()`.
+    pub league: String,
+    /// The league's name.
+    pub name: String,
+    /// The sport, for example `american_football`, `basketball` or `soccer`.
+    pub sport: String,
+    /// `2` when a game has two possible winners, `3` when a draw is a third
+    /// outcome.
+    pub way: u8,
+    /// The served venues that list the league.
+    #[serde(default)]
+    pub venues: Vec<String>,
+}
+
+/// The fee schedule a venue's `fee_adjusted` prices are computed from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsFeeSchedule {
+    /// The schedule's id, returned with every fee-adjusted price.
+    pub schedule: String,
+    /// The first day (UTC) the schedule applies, `YYYY-MM-DD`.
+    pub effective_from: String,
+    /// Where the schedule's figures come from.
+    pub source: String,
+}
+
+/// A served sports venue, from `client.sports.venues.list()`.
+///
+/// More fields may be added in minor releases, so the struct cannot be
+/// built with a literal outside this crate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsVenue {
+    /// The venue's slug, for example `polymarket`. Pass it in `venue` or
+    /// `venues` on the other sports methods.
+    pub venue: String,
+    /// The venue's name.
+    pub name: String,
+    /// `prediction_market`, `exchange` or `book`.
+    pub kind: String,
+    /// How the venue quotes prices: `probability`, `decimal` or `american`.
+    pub price_format: String,
+    /// Which time the venue's prices carry: `block` (the chain's block
+    /// time), `venue` (the venue's own time) or `observed` (only the time
+    /// the price was received; `time` is `None`).
+    pub clock: String,
+    /// Whether the venue quotes a bid (`bid_prob`) as well as the takeable
+    /// price.
+    pub has_bid: bool,
+    /// The fee schedule in force now; `None` when the venue has none.
+    #[serde(default)]
+    pub fee_schedule: Option<SportsFeeSchedule>,
+    /// The first instant the venue is served, RFC 3339 UTC; `None` until
+    /// measured.
+    #[serde(default)]
+    pub available_from: Option<String>,
+    /// `available_from` in Unix milliseconds.
+    #[serde(default)]
+    pub available_from_ms: Option<i64>,
+}
+
+/// An interval when a venue's prices were not collected, or were collected
+/// with a known loss.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsGap {
+    /// Gap start, RFC 3339 UTC.
+    pub from: String,
+    /// Gap start in Unix milliseconds.
+    pub from_ms: i64,
+    /// Gap end, RFC 3339 UTC; `None` while the gap is still open.
+    #[serde(default)]
+    pub to: Option<String>,
+    /// Gap end in Unix milliseconds.
+    #[serde(default)]
+    pub to_ms: Option<i64>,
+    /// `not_collected` (no prices are shown for that time) or `incomplete`
+    /// (prices were collected, but some changes were lost).
+    pub reason: String,
+}
+
+/// One venue's first served instant and its coverage gaps in a window, from
+/// `client.sports.coverage.get()`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsVenueCoverage {
+    /// The venue's slug.
+    pub venue: String,
+    /// The venue's name.
+    pub name: String,
+    /// The first instant the venue is served, RFC 3339 UTC; `None` until
+    /// measured.
+    #[serde(default)]
+    pub available_from: Option<String>,
+    /// `available_from` in Unix milliseconds.
+    #[serde(default)]
+    pub available_from_ms: Option<i64>,
+    /// The gaps that overlap the window, oldest first. Gaps shorter than 5
+    /// minutes are not listed.
+    #[serde(default)]
+    pub gaps: Vec<SportsGap>,
+}
+
+/// A team of a canonical sports event.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsTeam {
+    /// The team's id, prefixed with its league (for example `nfl:kc`).
+    pub team_id: String,
+    /// The team's full name.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// A short name, when there is one.
+    #[serde(default)]
+    pub short: Option<String>,
+    /// The usual abbreviation, when there is one.
+    #[serde(default)]
+    pub abbr: Option<String>,
+}
+
+/// A venue's listing matched to a canonical event, as
+/// [`SportsEvent::venues`] lists it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsVenueRef {
+    /// The venue's slug.
+    pub venue: String,
+    /// The venue's own id for the event.
+    pub venue_event_id: String,
+    /// How the listing was matched to the event: `external_id`,
+    /// `exact_alias`, `structured`, `fuzzy` or `manual`.
+    pub method: String,
+    /// The match's confidence, from 0 to 1.
+    pub confidence: f64,
+}
+
+/// A venue's listing of an event with what the venue says about it, as
+/// [`SportsEventDetail::venues`] lists it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsVenueEvent {
+    /// The venue's slug.
+    pub venue: String,
+    /// The venue's own id for the event.
+    pub venue_event_id: String,
+    /// How the listing was matched to the event: `external_id`,
+    /// `exact_alias`, `structured`, `fuzzy` or `manual`.
+    pub method: String,
+    /// The match's confidence, from 0 to 1.
+    pub confidence: f64,
+    /// The venue's name.
+    pub venue_name: String,
+    /// The venue's title for the event.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// The first participant, as the venue writes it.
+    #[serde(default)]
+    pub participant_a: Option<String>,
+    /// The second participant, as the venue writes it.
+    #[serde(default)]
+    pub participant_b: Option<String>,
+    /// Whether `participant_a` is the canonical event's home team.
+    pub participant_a_is_home: bool,
+    /// The venue's own scheduled start, RFC 3339 UTC.
+    #[serde(default)]
+    pub scheduled_start: Option<String>,
+    /// `scheduled_start` in Unix milliseconds.
+    #[serde(default)]
+    pub scheduled_start_ms: Option<i64>,
+    /// How precise the venue's start is: `exact`, `approx`, `date` or
+    /// `unknown`.
+    #[serde(default)]
+    pub start_precision: Option<String>,
+    /// The venue's own status for the event: `scheduled`, `live`, `final`,
+    /// `postponed`, `cancelled` or `unknown`.
+    #[serde(default)]
+    pub status: Option<String>,
+}
+
+/// A price with the venue's fees applied, from the schedule in force at the
+/// price's time.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsFeeAdjusted {
+    /// The fee-inclusive cost of 1 unit of payout. It can exceed 1 when a
+    /// flat fee is larger than the price leaves room for.
+    pub prob: f64,
+    /// `1 / prob`.
+    pub decimal: f64,
+    /// `published` when the fee figure is the venue's own, `assumed` when
+    /// the venue publishes none and the figure is 0xArchive's.
+    pub basis: String,
+    /// The id of the fee schedule applied (see [`SportsVenue::fee_schedule`]).
+    pub schedule: String,
+}
+
+/// One outcome's price on one venue.
+///
+/// `prob` is the takeable price as an implied probability: the cost of 1
+/// unit of payout, from 0 to 1. `price_native` is the same price as the
+/// venue quotes it, in `price_format`. `time` is the venue's (or the
+/// chain's) time of the price and is `None` when the venue sends none;
+/// `observed_at` is when it was received. HIP-4 prices also carry their
+/// block (`bn`, `block_time`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsOutcome {
+    /// `home`, `away`, `draw`, `over` or `under`.
+    pub side: String,
+    /// The side's own line: its handicap on a spread, the total on a total;
+    /// `None` on a moneyline.
+    #[serde(default)]
+    pub line: Option<f64>,
+    /// `true` for the NO side of a binary proposition.
+    pub negated: bool,
+    /// The venue's market id.
+    pub market_id: String,
+    /// The venue's outcome id within the market.
+    pub outcome_id: String,
+    /// Set on `other_outcomes` entries: `moneyline`, `moneyline_3way`,
+    /// `spread` or `total`. Outcomes inside a [`SportsMarket`] take the
+    /// market's `market_type`.
+    #[serde(default)]
+    pub market_type: Option<String>,
+    /// `open`, `suspended`, `closed`, `settled` or `removed`.
+    pub status: String,
+    /// `pre` (before the game), `live` (in play) or `unknown`.
+    pub phase: String,
+    /// The takeable price as an implied probability (0 to 1).
+    #[serde(default)]
+    pub prob: Option<f64>,
+    /// `prob` as decimal odds (`1 / prob`).
+    #[serde(default)]
+    pub decimal: Option<f64>,
+    /// `prob` as American odds.
+    #[serde(default)]
+    pub american: Option<i64>,
+    /// The bid as an implied probability, where the venue quotes one.
+    #[serde(default)]
+    pub bid_prob: Option<f64>,
+    /// The price as the venue quotes it, in `price_format`.
+    #[serde(default)]
+    pub price_native: Option<f64>,
+    /// `probability`, `decimal`, `american` or `none`.
+    pub price_format: String,
+    /// The price with the venue's fees applied; `None` where no fee
+    /// schedule covers it.
+    #[serde(default)]
+    pub fee_adjusted: Option<SportsFeeAdjusted>,
+    /// The venue's (or the chain's) time of the price, RFC 3339 UTC; `None`
+    /// when the venue sends none.
+    #[serde(default)]
+    pub time: Option<String>,
+    /// `time` in Unix milliseconds.
+    #[serde(default)]
+    pub time_ms: Option<i64>,
+    /// When the price was received, RFC 3339 UTC; `None` for prices read
+    /// from the chain.
+    #[serde(default)]
+    pub observed_at: Option<String>,
+    /// `observed_at` in Unix milliseconds.
+    #[serde(default)]
+    pub observed_at_ms: Option<i64>,
+    /// HIP-4 only: the block the price is from.
+    #[serde(default)]
+    pub bn: Option<u64>,
+    /// HIP-4 only: that block's time, RFC 3339 UTC.
+    #[serde(default)]
+    pub block_time: Option<String>,
+    /// `block_time` in Unix milliseconds.
+    #[serde(default)]
+    pub block_time_ms: Option<i64>,
+}
+
+/// One line of one market on one venue.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsMarket {
+    /// `moneyline`, `moneyline_3way`, `spread` or `total`.
+    pub market_type: String,
+    /// The line both sides share: the home team's handicap on a spread, the
+    /// total on a total; `None` on a moneyline.
+    #[serde(default)]
+    pub line: Option<f64>,
+    /// Whether this is the market's main line.
+    pub main: bool,
+    /// The line's outcomes, home (or over) first.
+    #[serde(default)]
+    pub outcomes: Vec<SportsOutcome>,
+}
+
+/// One venue's markets for an event at an instant.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsVenueOdds {
+    /// The venue's slug.
+    pub venue: String,
+    /// The venue's name.
+    pub venue_name: String,
+    /// The venue's ids for the listings matched to the event.
+    #[serde(default)]
+    pub venue_event_ids: Vec<String>,
+    /// `false` when the venue was not collecting at the instant: no prices
+    /// are shown, and `meta.notice` says why.
+    pub collected: bool,
+    /// The venue's markets and lines.
+    #[serde(default)]
+    pub markets: Vec<SportsMarket>,
+    /// With [`SportsOutcomes::All`] only: the outcomes that are not on a
+    /// canonical line, each with its `market_type`. `None` otherwise.
+    #[serde(default)]
+    pub other_outcomes: Option<Vec<SportsOutcome>>,
+}
+
+/// The current main line of every market on every venue of an event.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsEventOdds {
+    /// One entry per venue that lists the event.
+    #[serde(default)]
+    pub venues: Vec<SportsVenueOdds>,
+}
+
+/// A canonical sports event (a game), from `client.sports.events.list()`,
+/// with the venue listings matched to it.
+///
+/// More fields may be added in minor releases, so the struct cannot be
+/// built with a literal outside this crate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsEvent {
+    /// The canonical event's id (a UUID). Pass it to
+    /// `client.sports.events.get()` and `client.sports.odds`.
+    pub event_id: String,
+    /// A readable name for the event, for example
+    /// `nfl-2026-12-07-buf-at-kc`. Not an id: use `event_id`.
+    pub slug: String,
+    /// The league id (see `client.sports.leagues.list()`).
+    pub league: String,
+    /// The league's name.
+    #[serde(default)]
+    pub league_name: Option<String>,
+    /// The sport.
+    pub sport: String,
+    /// The home team.
+    pub home: SportsTeam,
+    /// The away team.
+    pub away: SportsTeam,
+    /// `false` while no venue has said which team is at home: the home and
+    /// away order is then provisional.
+    pub home_known: bool,
+    /// Whether the game is at a neutral site, when known.
+    #[serde(default)]
+    pub neutral_site: Option<bool>,
+    /// The scheduled start, RFC 3339 UTC.
+    pub scheduled_start: String,
+    /// `scheduled_start` in Unix milliseconds.
+    pub scheduled_start_ms: i64,
+    /// `scheduled`, `live`, `final`, `postponed` or `cancelled`.
+    pub status: String,
+    /// The venue listings matched to the event, with the match method and
+    /// confidence.
+    #[serde(default)]
+    pub venues: Vec<SportsVenueRef>,
+}
+
+/// One canonical sports event, from `client.sports.events.get()`: its venue
+/// listings with what each venue says about the event, and the current main
+/// line of every market on every venue.
+///
+/// The response's `meta.as_of` is the instant the prices describe, and
+/// `meta.notice` says why a venue shows no prices.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsEventDetail {
+    /// The canonical event's id (a UUID).
+    pub event_id: String,
+    /// A readable name for the event. Not an id: use `event_id`.
+    pub slug: String,
+    /// The league id.
+    pub league: String,
+    /// The league's name.
+    #[serde(default)]
+    pub league_name: Option<String>,
+    /// The sport.
+    pub sport: String,
+    /// The home team.
+    pub home: SportsTeam,
+    /// The away team.
+    pub away: SportsTeam,
+    /// `false` while no venue has said which team is at home.
+    pub home_known: bool,
+    /// Whether the game is at a neutral site, when known.
+    #[serde(default)]
+    pub neutral_site: Option<bool>,
+    /// The scheduled start, RFC 3339 UTC.
+    pub scheduled_start: String,
+    /// `scheduled_start` in Unix milliseconds.
+    pub scheduled_start_ms: i64,
+    /// `scheduled`, `live`, `final`, `postponed` or `cancelled`.
+    pub status: String,
+    /// Each venue listing matched to the event.
+    #[serde(default)]
+    pub venues: Vec<SportsVenueEvent>,
+    /// The current main line of every market on every venue.
+    #[serde(default)]
+    pub odds: SportsEventOdds,
+}
+
+/// An event's prices on each venue at an instant, from
+/// `client.sports.odds.current()` (now) or `client.sports.odds.get()` (at a
+/// timestamp).
+///
+/// The response's `meta.as_of` is the instant the prices describe,
+/// `meta.notice` says why a venue shows no prices, and `meta.coverage_from`
+/// is set when the instant is before every venue's coverage.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsOdds {
+    /// The canonical event's id.
+    pub event_id: String,
+    /// One entry per venue asked for that lists the event.
+    #[serde(default)]
+    pub venues: Vec<SportsVenueOdds>,
+}
+
+/// One change of one outcome's price, status or line, from
+/// `client.sports.odds.history()`. Each row is the outcome's full state
+/// after the change.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SportsOddsChange {
+    /// The venue's slug.
+    pub venue: String,
+    /// `moneyline`, `moneyline_3way`, `spread` or `total`.
+    pub market_type: String,
+    /// `new` (the outcome's first row), `change` or `removed`.
+    pub kind: String,
+    /// `home`, `away`, `draw`, `over` or `under`.
+    pub side: String,
+    /// The side's own line; `None` on a moneyline, and on a removed row
+    /// whose line is not fixed.
+    #[serde(default)]
+    pub line: Option<f64>,
+    /// `true` for the NO side of a binary proposition.
+    pub negated: bool,
+    /// The venue's market id.
+    pub market_id: String,
+    /// The venue's outcome id within the market.
+    pub outcome_id: String,
+    /// `open`, `suspended`, `closed`, `settled` or `removed`.
+    pub status: String,
+    /// `pre`, `live` or `unknown`.
+    pub phase: String,
+    /// The takeable price as an implied probability (0 to 1).
+    #[serde(default)]
+    pub prob: Option<f64>,
+    /// `prob` as decimal odds.
+    #[serde(default)]
+    pub decimal: Option<f64>,
+    /// `prob` as American odds.
+    #[serde(default)]
+    pub american: Option<i64>,
+    /// The bid as an implied probability, where the venue quotes one.
+    #[serde(default)]
+    pub bid_prob: Option<f64>,
+    /// The price as the venue quotes it, in `price_format`.
+    #[serde(default)]
+    pub price_native: Option<f64>,
+    /// `probability`, `decimal`, `american` or `none`.
+    pub price_format: String,
+    /// The price with the venue's fees applied; `None` where no fee
+    /// schedule covers it.
+    #[serde(default)]
+    pub fee_adjusted: Option<SportsFeeAdjusted>,
+    /// The venue's (or the chain's) time of the price, RFC 3339 UTC; `None`
+    /// when the venue sends none.
+    #[serde(default)]
+    pub time: Option<String>,
+    /// `time` in Unix milliseconds.
+    #[serde(default)]
+    pub time_ms: Option<i64>,
+    /// When the change was received, RFC 3339 UTC; `None` for prices read
+    /// from the chain.
+    #[serde(default)]
+    pub observed_at: Option<String>,
+    /// `observed_at` in Unix milliseconds.
+    #[serde(default)]
+    pub observed_at_ms: Option<i64>,
+    /// HIP-4 only: the block the price is from.
+    #[serde(default)]
+    pub bn: Option<u64>,
+    /// HIP-4 only: that block's time, RFC 3339 UTC.
+    #[serde(default)]
+    pub block_time: Option<String>,
+    /// `block_time` in Unix milliseconds.
+    #[serde(default)]
+    pub block_time_ms: Option<i64>,
 }
 
 #[cfg(test)]

@@ -253,6 +253,10 @@ pub enum Error {
         /// Set when the plan does not include the dataset (HTTP 403,
         /// `forbidden`, with the plans that do).
         plan: Option<Box<PlanRequired>>,
+        /// Set on a 404 for a sports event that was merged into another
+        /// event: the id to use instead. Boxed to keep `Error` small;
+        /// [`Error::merged_into`] reads it as a `&str`.
+        merged_into: Option<Box<String>>,
     },
 
     /// The request timed out.
@@ -316,6 +320,30 @@ impl Error {
     pub fn valid_values(&self) -> Option<&[String]> {
         match self {
             Error::Api { valid_values, .. } => valid_values.as_deref().map(Vec::as_slice),
+            _ => None,
+        }
+    }
+
+    /// The event a sports event was merged into, on the HTTP 404
+    /// (`not_found`) for an event id that is no longer served under its own
+    /// id. Read that event instead. `None` for every other error.
+    ///
+    /// ```no_run
+    /// # async fn example(client: oxarchive::OxArchive, event_id: &str) -> oxarchive::Result<()> {
+    /// let detail = match client.sports.events.get(event_id).await {
+    ///     Ok(detail) => detail,
+    ///     Err(e) => match e.merged_into() {
+    ///         Some(id) => client.sports.events.get(id).await?,
+    ///         None => return Err(e),
+    ///     },
+    /// };
+    /// # let _ = detail;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn merged_into(&self) -> Option<&str> {
+        match self {
+            Error::Api { merged_into, .. } => merged_into.as_deref().map(String::as_str),
             _ => None,
         }
     }
