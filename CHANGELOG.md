@@ -13,7 +13,10 @@ SEC EDGAR filings and financial facts, on Build and above. Source: SEC EDGAR.
     each with its acceptance time to the second, newest first, cursor paged
     (up to 200 per page), filtered by `cik`, `ticker` or `market` (a
     Hyperliquid market, resolved through a curated company map), `form` and
-    Form 8-K `items`.
+    Form 8-K `items`. With a company and no `start`, a company's filings page
+    back through its whole history, one window of up to 1,460 days per page;
+    a page can be short or empty while `has_more` is true, and `iterate()`
+    stops only when it is false.
   - `filings.get(accession)`: one filing with every filer.
   - `facts.history()`: a company's reported values of one XBRL concept, one
     per period, as known at `as_of`. `first_value`, `first_accession` and

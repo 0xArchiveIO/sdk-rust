@@ -2096,7 +2096,7 @@ for c in &companies.data {
     println!("{} {} {:?} {:?}", c.cik, c.name, c.tickers, c.markets.iter().map(|m| &m.symbol).collect::<Vec<_>>());
 }
 
-// A company's earnings 8-Ks (item 2.02), newest first, over the whole archive
+// A company's earnings 8-Ks (item 2.02), newest first, paged back through the whole history
 let mut pages = client.sec.filings.iterate(SecFilingsParams {
     ticker: Some("NVDA".into()),
     form: vec!["8-K".into()],
@@ -2158,8 +2158,18 @@ for f in &page.data {
   `market` (a Hyperliquid market, resolved through a curated company map), at most one.
   A market that is not a company, such as `xyz:CL` (crude oil), is refused with
   `ErrorCode::NotFound`, never matched to a company by ticker. `form` and `items` take up
-  to 20 values each. Without a company the window defaults to the last 30 days; with
-  one, to the whole archive.
+  to 20 values each.
+- **Default window.** With `cik`, `ticker` or `market` and no `start`, the company's
+  filings come newest first and page back through its whole history: each page reads at
+  most the plan's per-request range (1,460 days on paid plans) back from the cursor or
+  `end`, never before 1980-01-02, and `next_cursor` continues to the archive's start. A
+  page can hold fewer filings than `limit`, or none, while `has_more` is true: page until
+  `has_more` is false, never stop on a short or empty page. `end` alone with a company
+  pages back from `end`. Without a company the window defaults to the 30 days before
+  `end`. An explicit `start` more than 1,460 days before `end` answers 400
+  `historical_range_exceeded` (`ErrorCode::HistoricalRangeExceeded`), and its message
+  says how to page. On `client.hyperliquid.hip3.filings`, `symbol` without `start` runs
+  from the first HIP-3 order book (2026-02-16 16:57 UTC), paged the same way.
 - **Clocks.** `accepted_at` is when EDGAR accepted the filing, to the second (UTC). For
   filings loaded from SEC's archive (everything accepted before 2026-12-18 22:30 UTC),
   `observed_at` equals `accepted_at` and does not mark when 0xArchive held it; filings the
@@ -2183,11 +2193,14 @@ for f in &page.data {
   passed, then `final`; `reaction` is `None` until the filing has been measured. With
   `symbol`, only that market is listed.
 - **Paging.** Pass `next_cursor` back as `cursor` with the same filters. `iterate()`
-  follows every page for you and fixes `end` once when it is not set.
+  follows every page for you, fixes `end` once when it is not set, and stops only when a
+  page carries no `next_cursor` (`has_more` false), never on a short or empty page.
 - **Errors.** An unknown ticker, a market that is not a company, or an accession number
   that is not held is `ErrorCode::NotFound`. A malformed parameter is
   `ErrorCode::InvalidParameter` with `param` naming it, an inverted window
-  `ErrorCode::InvalidTimeRange`, and a cursor that cannot be read `ErrorCode::InvalidCursor`.
+  `ErrorCode::InvalidTimeRange`, an explicit window longer than the plan's per-request
+  range `ErrorCode::HistoricalRangeExceeded`, and a cursor that cannot be read
+  `ErrorCode::InvalidCursor`.
 - **Plans and credits.** Build, Pro, Scale and Enterprise plans; each call costs 1
   credit. On other plans the API answers HTTP 403 `forbidden`, and
   `Error::plan_required()` returns the plans that include `sec_filings` or `sec_facts`.

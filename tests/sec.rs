@@ -368,6 +368,153 @@ async fn filings_page_with_the_cursor_and_iterate_fixes_the_window() {
     assert_eq!(last.1, query(&[("cursor", cursor)]));
 }
 
+/// NVIDIA's Q3 FY2017 10-Q (accepted 2016-11-22 16:29:33 ET), an older
+/// filing for the walk below.
+fn nvda_10q_2016() -> Value {
+    json!({
+        "accession": "0001045810-16-000353",
+        "form": "10-Q",
+        "items": [],
+        "accepted_at": "2016-11-22T21:29:33.000Z",
+        "accepted_at_ms": 1_479_850_173_000_i64,
+        "filed_date": "2016-11-22",
+        "period_of_report": "2016-10-30",
+        "observed_at": "2016-11-22T21:29:33.000Z",
+        "observed_at_ms": 1_479_850_173_000_i64,
+        "companies": [{"cik": 1045810, "name": "NVIDIA CORP"}],
+        "primary_document": "nvda2017q310q.htm",
+        "size_bytes": 8076804,
+        "is_xbrl": true,
+        "is_inline_xbrl": false,
+        "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581016000353/nvda2017q310q.htm",
+        "index_url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581016000353/0001045810-16-000353-index.htm"
+    })
+}
+
+#[tokio::test]
+async fn a_company_walk_continues_through_an_empty_page() {
+    let server = MockServer::start().await;
+    // With a company and no start, each page reads one bounded window; a
+    // window with nothing in it is an empty page whose cursor walks on (here
+    // the edge of the 1,460-day window before the 8-K).
+    let after_8k = "1794950451000_0001045810-26-000088";
+    let edge = "1668806450999_9999999999-99-999999";
+    Mock::given(method("GET"))
+        .and(path("/v1/sec/filings"))
+        .respond_with(
+            move |r: &Request| match sent(r).get("cursor").map(String::as_str) {
+                None => ok(json!([nvda_8k()]), page_meta(1, Some(after_8k))),
+                Some(c) if c == after_8k => ok(json!([]), page_meta(0, Some(edge))),
+                Some(c) if c == edge => ok(json!([nvda_10q_2016()]), page_meta(1, None)),
+                Some(_) => ResponseTemplate::new(500),
+            },
+        )
+        .mount(&server)
+        .await;
+    let c = client(&server);
+    let mut pages = c
+        .sec
+        .filings
+        .iterate(SecFilingsParams {
+            ticker: Some("NVDA".into()),
+            limit: Some(1),
+            ..Default::default()
+        })
+        .unwrap();
+    let mut sizes = vec![];
+    let mut accessions = vec![];
+    while let Some(page) = pages.next_page().await.unwrap() {
+        sizes.push((page.data.len(), page.has_more));
+        accessions.extend(page.data.into_iter().map(|f| f.accession));
+    }
+    assert_eq!(sizes, vec![(1, true), (0, true), (1, false)]);
+    assert_eq!(accessions, vec![NVDA_8K, "0001045810-16-000353"]);
+
+    let sent = requests(&server).await;
+    assert_eq!(sent.len(), 3);
+    let end = sent[0].1["end"].clone();
+    for (i, cursor) in [None, Some(after_8k), Some(edge)].into_iter().enumerate() {
+        let q = &sent[i].1;
+        assert!(
+            !q.contains_key("start"),
+            "no start is sent: the walk needs none"
+        );
+        assert_eq!(q["ticker"], "NVDA");
+        assert_eq!(q["end"], end);
+        assert_eq!(q.get("cursor").map(String::as_str), cursor);
+    }
+}
+
+#[tokio::test]
+async fn a_hip3_walk_continues_through_an_empty_page() {
+    let server = MockServer::start().await;
+    let edge = "1794950999999_9999999999-99-999999";
+    Mock::given(method("GET"))
+        .and(path("/v1/hyperliquid/hip3/filings"))
+        .respond_with(
+            move |r: &Request| match sent(r).get("cursor").map(String::as_str) {
+                None => ok(json!([]), page_meta(0, Some(edge))),
+                Some(c) if c == edge => ok(
+                    json!([hip3_filing(
+                        nvda_8k(),
+                        json!([{"symbol": "xyz:NVDA", "cik": 1045810, "reaction": nvda_reaction()}])
+                    )]),
+                    page_meta(1, None),
+                ),
+                Some(_) => ResponseTemplate::new(500),
+            },
+        )
+        .mount(&server)
+        .await;
+    let all = client(&server)
+        .hyperliquid
+        .hip3
+        .filings
+        .iterate(Hip3FilingsParams {
+            symbol: Some("xyz:NVDA".into()),
+            ..Default::default()
+        })
+        .unwrap()
+        .collect_all()
+        .await
+        .unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].filing.accession, NVDA_8K);
+    let sent = requests(&server).await;
+    assert_eq!(sent.len(), 2);
+    assert!(sent
+        .iter()
+        .all(|(_, q)| !q.contains_key("start") && q["symbol"] == "xyz:NVDA"));
+}
+
+#[tokio::test]
+async fn an_explicit_start_over_the_plan_range_is_historical_range_exceeded() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/sec/filings"))
+        .respond_with(error(
+            400,
+            "historical_range_exceeded",
+            "Maximum range is 1460 days per request. Requested range is 3974 days. Ask for at most 1460 days at a time and page each window with meta.next_cursor, or pass ticker without start: the filings come newest first and meta.next_cursor pages back through the whole history.",
+            json!({}),
+        ))
+        .mount(&server)
+        .await;
+    let err = client(&server)
+        .sec
+        .filings
+        .list(SecFilingsParams {
+            ticker: Some("NVDA".into()),
+            start: Some("2016-01-01T00:00:00Z".into()),
+            end: Some("2026-11-18T00:00:00Z".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(err.status(), Some(400));
+    assert_eq!(err.error_code(), Some(&ErrorCode::HistoricalRangeExceeded));
+}
+
 #[tokio::test]
 async fn one_filing_is_read_by_accession() {
     let server = MockServer::start().await;

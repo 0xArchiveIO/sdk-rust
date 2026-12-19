@@ -102,9 +102,20 @@ fn accession_segment(accession: &str) -> Result<String> {
 /// Filters, window and page for [`SecFilingsResource::list`] and
 /// [`SecFilingsResource::iterate`].
 ///
-/// Pass at most one of `cik`, `ticker` and `market`. Without a company the
-/// window defaults to the last 30 days; with one, to the whole archive. To
-/// page, pass `next_cursor` back as `cursor` with the same filters.
+/// Pass at most one of `cik`, `ticker` and `market`. With a company and no
+/// `start`, the company's filings come newest first and page back through
+/// its whole history: each page reads at most the plan's per-request range
+/// (1,460 days on paid plans) back from the cursor or `end`, never before
+/// 1980-01-02, and `next_cursor` continues to the archive's start. A page can
+/// hold fewer filings than `limit`, or none, while `has_more` is true: page
+/// until `has_more` is false, never stop on a short or empty page
+/// ([`SecFilingsResource::iterate`] does this). `end` alone with a company
+/// pages back from `end`. Without a company the window defaults to the 30
+/// days before `end`. An explicit `start` more than 1,460 days before `end`
+/// is refused with HTTP 400 `historical_range_exceeded`
+/// ([`crate::ErrorCode::HistoricalRangeExceeded`]), and its message says how
+/// to page. To page, pass `next_cursor` back as `cursor` with the same
+/// filters.
 #[derive(Debug, Default, Clone)]
 pub struct SecFilingsParams {
     /// The company's CIK, up to 10 digits, leading zeros allowed
@@ -123,8 +134,9 @@ pub struct SecFilingsParams {
     /// Form 8-K item codes (`2.02` for results), up to 20: filings carrying
     /// any of them. Empty, the default, means no item filter.
     pub items: Vec<String>,
-    /// Earliest acceptance time (default: 30 days before `end`, or the
-    /// archive's first filing with a company filter).
+    /// Earliest acceptance time. Default: 30 days before `end`; with a
+    /// company and no `start`, newest first, paged back to 1980-01-02 through
+    /// `next_cursor` (one window of up to 1,460 days per page).
     pub start: Option<Timestamp>,
     /// Latest acceptance time (default: now).
     pub end: Option<Timestamp>,
@@ -154,9 +166,11 @@ impl SecFilingsParams {
 /// Filters, window and page for [`Hip3FilingsResource::list`] and
 /// [`Hip3FilingsResource::iterate`].
 ///
-/// Without `symbol` the window defaults to the last 30 days; with one, to
-/// the first HIP-3 order book (2026-02-16 16:57 UTC). To page, pass
-/// `next_cursor` back as `cursor` with the same filters.
+/// Without `symbol` the window defaults to the 30 days before `end`. With
+/// `symbol` and no `start`, the filings run from the first HIP-3 order book
+/// (2026-02-16 16:57 UTC), newest first, paged the same way as a company's
+/// filings: page until `has_more` is false, never stop on a short or empty
+/// page. To page, pass `next_cursor` back as `cursor` with the same filters.
 #[derive(Debug, Default, Clone)]
 pub struct Hip3FilingsParams {
     /// A HIP-3 market (`xyz:NVDA`, case-sensitive): only its company's
@@ -168,8 +182,9 @@ pub struct Hip3FilingsParams {
     /// Form 8-K item codes (`2.02` for results), up to 20: filings carrying
     /// any of them.
     pub items: Vec<String>,
-    /// Earliest acceptance time (default: 30 days before `end`, or the
-    /// first HIP-3 order book with `symbol`).
+    /// Earliest acceptance time. Default: 30 days before `end`; with
+    /// `symbol` and no `start`, newest first, paged back to the first HIP-3
+    /// order book through `next_cursor`.
     pub start: Option<Timestamp>,
     /// Latest acceptance time (default: now).
     pub end: Option<Timestamp>,
@@ -311,8 +326,10 @@ impl SecFilingsResource {
 
     /// Get one page of filings, newest first (`GET /v1/sec/filings`).
     ///
-    /// An unknown ticker, or a market that is not a company, is refused with
-    /// HTTP 404 ([`crate::ErrorCode::NotFound`]).
+    /// A page can hold fewer filings than `limit`, or none, while `has_more`
+    /// is true; keep paging until it is false. An unknown ticker, or a market
+    /// that is not a company, is refused with HTTP 404
+    /// ([`crate::ErrorCode::NotFound`]).
     pub async fn list(&self, params: SecFilingsParams) -> Result<CursorResponse<Vec<SecFiling>>> {
         let mut qp = params.query()?;
         if let Some(c) = &params.cursor {
@@ -327,9 +344,11 @@ impl SecFilingsResource {
     /// `next_cursor`.
     ///
     /// When `end` is `None` it is fixed to the current time once, before the
-    /// first request, and every page sends that same window. A `cursor` in
+    /// first request, and every page sends that same `end`. A `cursor` in
     /// `params` resumes from that page. The pager stops only when a page
-    /// carries no `next_cursor`.
+    /// carries no `next_cursor` (`has_more` false), never on a short or empty
+    /// page, so with a company and no `start` it walks the company's whole
+    /// history.
     pub fn iterate(&self, mut params: SecFilingsParams) -> Result<CursorPages<SecFiling>> {
         pin_end(&mut params.end, &params.cursor);
         let qp = params.query()?;
@@ -487,9 +506,11 @@ impl Hip3FilingsResource {
     /// Get one page of filings, newest first
     /// (`GET /v1/hyperliquid/hip3/filings`).
     ///
-    /// A `start` before the first HIP-3 order book sets `meta.coverage_from`
-    /// and `meta.notice`. A `symbol` that is not the market of a company is
-    /// refused with HTTP 404 ([`crate::ErrorCode::NotFound`]).
+    /// A page can hold fewer filings than `limit`, or none, while `has_more`
+    /// is true; keep paging until it is false. A `start` before the first
+    /// HIP-3 order book sets `meta.coverage_from` and `meta.notice`. A
+    /// `symbol` that is not the market of a company is refused with HTTP 404
+    /// ([`crate::ErrorCode::NotFound`]).
     pub async fn list(&self, params: Hip3FilingsParams) -> Result<CursorResponse<Vec<Hip3Filing>>> {
         let mut qp = params.query()?;
         if let Some(c) = &params.cursor {
@@ -502,8 +523,9 @@ impl Hip3FilingsResource {
     /// `next_cursor`.
     ///
     /// When `end` is `None` it is fixed to the current time once, before the
-    /// first request, and every page sends that same window. The pager stops
-    /// only when a page carries no `next_cursor`.
+    /// first request, and every page sends that same `end`. The pager stops
+    /// only when a page carries no `next_cursor` (`has_more` false), never on
+    /// a short or empty page.
     pub fn iterate(&self, mut params: Hip3FilingsParams) -> Result<CursorPages<Hip3Filing>> {
         pin_end(&mut params.end, &params.cursor);
         let qp = params.query()?;
