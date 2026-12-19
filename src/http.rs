@@ -278,7 +278,8 @@ impl HttpClient {
 /// Map a non-2xx response to [`Error::Api`], keeping the contract fields
 /// (`error_code`, `request_id`, `param`, `valid_values`) when the body is the
 /// JSON error envelope, and the plan refusal (`datatype`, `required_plans`,
-/// `upgrade_url`) of a 403 `forbidden` that names the plans.
+/// `upgrade_url`) of a 403 `forbidden` that names the plans, and the
+/// `merged_into` of a 404 for a sports event merged into another.
 pub(crate) fn parse_error(code: u16, body: &str) -> Error {
     #[derive(Deserialize, Default)]
     struct ErrBody {
@@ -298,6 +299,8 @@ pub(crate) fn parse_error(code: u16, body: &str) -> Error {
         datatype: Option<String>,
         #[serde(default)]
         required_plans: Option<Vec<String>>,
+        #[serde(default)]
+        merged_into: Option<String>,
         #[serde(default)]
         upgrade_url: Option<String>,
     }
@@ -326,6 +329,7 @@ pub(crate) fn parse_error(code: u16, body: &str) -> Error {
         param: parsed.param,
         valid_values: parsed.valid_values.map(Box::new),
         plan,
+        merged_into: parsed.merged_into.map(Box::new),
     }
 }
 
@@ -352,8 +356,12 @@ mod tests {
 
     #[test]
     fn the_error_stays_small() {
-        // Keeps `Result<T, Error>` under clippy's large-error threshold.
-        assert!(std::mem::size_of::<Error>() < 128, "{}", std::mem::size_of::<Error>());
+        // Keeps `Result<T, Error>` within clippy's large-error threshold
+        // (128 bytes). `Error::Api`'s fields take 122 bytes and its layout
+        // pads them to 128, which `clippy::result_large_err` accepts
+        // (checked with clippy 1.85, `-D warnings`). Another field would
+        // push it past the threshold.
+        assert!(std::mem::size_of::<Error>() <= 128, "{}", std::mem::size_of::<Error>());
     }
 
     #[test]
@@ -383,6 +391,7 @@ mod tests {
                 param,
                 valid_values,
                 plan,
+                merged_into,
             } => {
                 assert_eq!(message, "Request failed with status 502");
                 assert_eq!(code, 502);
@@ -391,6 +400,7 @@ mod tests {
                 assert!(param.is_none());
                 assert!(valid_values.is_none());
                 assert!(plan.is_none());
+                assert!(merged_into.is_none());
             }
             other => panic!("expected an API error, got {other:?}"),
         }

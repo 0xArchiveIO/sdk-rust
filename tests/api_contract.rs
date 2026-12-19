@@ -418,6 +418,7 @@ async fn api_errors_expose_the_contract_fields() {
             param,
             valid_values,
             plan,
+            merged_into,
         } => {
             assert_eq!(code, 400);
             assert_eq!(error_code, Some(ErrorCode::InvalidParameter));
@@ -429,6 +430,7 @@ async fn api_errors_expose_the_contract_fields() {
             );
             assert!(message.contains("buy or sell"));
             assert!(plan.is_none());
+            assert!(merged_into.is_none());
         }
         other => panic!("expected an API error, got {other:?}"),
     }
