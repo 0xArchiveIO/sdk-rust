@@ -214,7 +214,8 @@ impl<'de> serde::Deserialize<'de> for ErrorCode {
 #[non_exhaustive]
 pub struct PlanRequired {
     /// The datatype refused, for example `usdc_flows`, `trade_intent`,
-    /// `breadth_ma`, `positioning`, `sec_filings` or `sec_facts`.
+    /// `breadth_ma`, `positioning`, `sec_filings`, `sec_documents` or
+    /// `sec_facts`.
     pub datatype: Option<String>,
     /// The plans that include it, for example `["build", "pro", "scale",
     /// "enterprise"]`.

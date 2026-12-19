@@ -446,6 +446,71 @@ async fn a_company_walk_continues_through_an_empty_page() {
 }
 
 #[tokio::test]
+async fn a_company_walk_reads_a_run_of_empty_pages_to_the_last() {
+    // The shape of NVIDIA's 10-K walk (ticker NVDA, form 10-K, limit 200):
+    // twelve windows of up to 1,460 days, the last five empty, and only the
+    // twelfth with has_more false.
+    let server = MockServer::start().await;
+    let sizes = [4usize, 4, 4, 4, 4, 4, 1, 0, 0, 0, 0, 0];
+    let cursors: Vec<String> = (0..11i64)
+        .map(|i| {
+            format!(
+                "{}_9999999999-99-999999",
+                1_671_565_959_963 - i * 126_144_000_001
+            )
+        })
+        .collect();
+    let answers = cursors.clone();
+    Mock::given(method("GET"))
+        .and(path("/v1/sec/filings"))
+        .respond_with(move |r: &Request| {
+            let i = match sent(r).get("cursor") {
+                None => 0,
+                Some(c) => match answers.iter().position(|x| x == c) {
+                    Some(p) => p + 1,
+                    None => return ResponseTemplate::new(500),
+                },
+            };
+            let rows = Value::Array(vec![form_3(); sizes[i]]);
+            ok(
+                rows,
+                page_meta(sizes[i], answers.get(i).map(String::as_str)),
+            )
+        })
+        .mount(&server)
+        .await;
+    let mut pages = client(&server)
+        .sec
+        .filings
+        .iterate(SecFilingsParams {
+            ticker: Some("NVDA".into()),
+            form: vec!["10-K".into()],
+            limit: Some(200),
+            ..Default::default()
+        })
+        .unwrap();
+    let mut seen = vec![];
+    while let Some(page) = pages.next_page().await.unwrap() {
+        seen.push((page.data.len(), page.has_more));
+    }
+    let expected: Vec<(usize, bool)> = sizes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (*n, i < 11))
+        .collect();
+    assert_eq!(seen, expected);
+    assert_eq!(seen.iter().map(|(n, _)| n).sum::<usize>(), 25);
+    let sent_cursors: Vec<Option<String>> = requests(&server)
+        .await
+        .into_iter()
+        .map(|(_, q)| q.get("cursor").cloned())
+        .collect();
+    let mut want = vec![None];
+    want.extend(cursors.into_iter().map(Some));
+    assert_eq!(sent_cursors, want);
+}
+
+#[tokio::test]
 async fn a_hip3_walk_continues_through_an_empty_page() {
     let server = MockServer::start().await;
     let edge = "1794950999999_9999999999-99-999999";
@@ -627,6 +692,16 @@ async fn bad_arguments_are_refused_before_sending() {
             .map(|_| ()),
     );
     refused(c.sec.filings.get("  ").await.map(|_| ()));
+    for malformed in [
+        "abc",
+        "0001045810-26-00008",
+        "0001045810_26_000088",
+        "1045810-26-000088",
+    ] {
+        let m = refused(c.sec.filings.get(malformed).await.map(|_| ()));
+        assert!(m.contains("accession number"), "{m}");
+        refused(c.sec.filings.documents(malformed).await.map(|_| ()));
+    }
     assert!(c
         .sec
         .filings

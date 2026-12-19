@@ -96,10 +96,22 @@ fn push_window(
     }
 }
 
-/// The `{accession}` path segment, percent-encoded.
+/// Whether `a` has the form of an accession number: 10 digits, 2 digits and
+/// 6 digits, separated by hyphens (`0001045810-26-000088`).
+fn is_accession(a: &str) -> bool {
+    let parts: Vec<&str> = a.split('-').collect();
+    parts.len() == 3
+        && parts
+            .iter()
+            .zip([10, 2, 6])
+            .all(|(p, n)| p.len() == n && p.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// The `{accession}` path segment. Anything that is not an accession number
+/// is refused with [`Error::InvalidParam`] before sending.
 fn accession_segment(accession: &str) -> Result<String> {
     let a = accession.trim();
-    if a.is_empty() {
+    if !is_accession(a) {
         return Err(Error::InvalidParam(
             "accession must be an SEC accession number, for example 0001045810-26-000088"
                 .to_string(),
@@ -436,8 +448,10 @@ impl SecFilingsResource {
     /// Text is held for HTML, XML and plain-text documents; attachments,
     /// raw XBRL and asset-level data are listed with `text_omitted` saying
     /// why. A filing whose text is not held yet is an empty list with
-    /// `meta.notice` (and `meta.coverage_from` for a filing older than the
-    /// text archive). An unknown accession number is refused with HTTP 404
+    /// `meta.notice` (and `meta.coverage_from` for a filing accepted before
+    /// the text's current first date, `available_from` on the
+    /// `sec_documents` row of `client.capabilities()`). New filings are
+    /// usually readable within a minute of acceptance. An unknown accession number is refused with HTTP 404
     /// ([`crate::ErrorCode::NotFound`]). Not paged.
     pub async fn documents(&self, accession: &str) -> Result<MetaResponse<Vec<SecDocument>>> {
         let a = accession_segment(accession)?;
@@ -566,7 +580,7 @@ impl SecCompaniesResource {
 }
 
 /// SEC EDGAR filings and financial facts, as `client.sec`. Source: SEC
-/// EDGAR.
+/// EDGAR. For information only; not investment advice.
 ///
 /// Included with the Build, Pro, Scale and Enterprise plans; each call costs
 /// 1 credit. On other plans the API answers HTTP 403 `forbidden`, and
@@ -638,7 +652,9 @@ impl SecResource {
 /// minutes before the point, or the point has not passed yet; `reaction` is
 /// `None` until the filing has been measured. Filings from the first HIP-3
 /// order book (2026-02-16 16:57 UTC); earlier filings of these companies are
-/// on `client.sec.filings`. Build and above; 1 credit per call.
+/// on `client.sec.filings`. Build and above; 1 credit per call. Reactions
+/// are recorded order book data, for information only and not investment
+/// advice.
 #[derive(Debug, Clone)]
 pub struct Hip3FilingsResource {
     http: HttpClient,

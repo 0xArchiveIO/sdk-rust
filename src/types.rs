@@ -4976,9 +4976,9 @@ pub struct SecFilingCompany {
 /// One SEC EDGAR filing with every filer, from `client.sec.filings`.
 ///
 /// Times are RFC 3339 UTC with a Unix-millisecond twin, `None` where unknown.
-/// `accepted_at` is when EDGAR accepted the filing, to the second. Filings
-/// accepted before 2002-04-29 carry SEC's placeholder acceptance time,
-/// midnight Eastern. For filings loaded from SEC's archive (everything
+/// `accepted_at` is when EDGAR accepted the filing, to the second. Most
+/// filings accepted before 2002-04-29 carry SEC's placeholder acceptance
+/// time, midnight Eastern. For filings loaded from SEC's archive (everything
 /// accepted before 2026-12-18 22:30 UTC), `observed_at` equals
 /// `accepted_at` and does not mark when 0xArchive held it; filings the
 /// nightly refresh adds carry the refresh time. For filings the live poll
