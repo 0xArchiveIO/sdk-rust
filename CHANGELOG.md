@@ -3,7 +3,7 @@
 All notable changes to the `oxarchive` Rust SDK are tracked in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 
-## [1.23.0] - Unreleased
+## [1.23.0] - 2026-12-19
 
 The text of SEC EDGAR filings, on Build and above. Source: SEC EDGAR.
 
