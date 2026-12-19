@@ -1,6 +1,10 @@
 //! Sports odds matched across venues: the leagues and venues served, each
 //! venue's coverage gaps, canonical events, and each venue's prices for an
-//! event now, at an instant, or every change over a window.
+//! event now, at an instant, or every recorded change over a window.
+//!
+//! HIP-4 and Polymarket prices are recorded on every venue update; Kalshi and
+//! Polymarket US are polled, about every minute near game time and otherwise
+//! every 10 minutes, so their history holds the prices seen at each poll.
 
 use crate::error::{Error, Result};
 use crate::http::HttpClient;
@@ -356,7 +360,7 @@ impl SportsEventsResource {
 }
 
 /// Each venue's prices for an event, now ([`current`](Self::current)), at
-/// an instant ([`get`](Self::get)), or every change over a window
+/// an instant ([`get`](Self::get)), or every recorded change over a window
 /// ([`history`](Self::history)), as `client.sports.odds`.
 ///
 /// Each outcome carries the takeable price as the venue quotes it
@@ -412,12 +416,14 @@ impl SportsOddsResource {
             .await
     }
 
-    /// Get one page of every change of every outcome's price, status or line
-    /// over a window (`GET /v1/sports/odds/{event_id}/history`), in time
-    /// order, then venue, market and outcome.
+    /// Get one page of every recorded change of every outcome's price,
+    /// status or line over a window
+    /// (`GET /v1/sports/odds/{event_id}/history`), in time order, then
+    /// venue, market and outcome.
     ///
     /// Each row is the outcome's full state after the change. Coverage gaps
-    /// that overlap the window are named in `meta.notice`.
+    /// that overlap the window are named in `meta.notice`. How often each
+    /// venue is recorded is in the [module docs](crate::resources::sports).
     pub async fn history(
         &self,
         event_id: &str,
@@ -433,7 +439,7 @@ impl SportsOddsResource {
             .await
     }
 
-    /// Walk every change of the window, following `next_cursor`.
+    /// Walk every recorded change of the window, following `next_cursor`.
     ///
     /// When `end` is `None` it is fixed to the current time now, before the
     /// first request, and every page sends that same window. A `cursor` in

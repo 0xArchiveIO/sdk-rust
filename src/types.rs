@@ -4871,9 +4871,11 @@ pub struct SportsOdds {
     pub venues: Vec<SportsVenueOdds>,
 }
 
-/// One change of one outcome's price, status or line, from
+/// One recorded change of one outcome's price, status or line, from
 /// `client.sports.odds.history()`. Each row is the outcome's full state
-/// after the change.
+/// after the change. HIP-4 and Polymarket prices are recorded on every
+/// venue update; Kalshi and Polymarket US are polled, so their rows hold the
+/// prices seen at each poll.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct SportsOddsChange {

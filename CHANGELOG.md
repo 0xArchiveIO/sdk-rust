@@ -27,6 +27,10 @@ Sports odds, matched across venues, on every plan.
   `client.sports.venues.list()` returns the venues served and the first
   instant each is served (`available_from`), and
   `client.sports.coverage.get()` returns each venue's coverage gaps.
+- `odds.history()` returns every recorded change. HIP-4 and Polymarket
+  prices are recorded on every venue update; Kalshi and Polymarket US are
+  polled, about every minute near game time and otherwise every 10 minutes,
+  so their history holds the prices seen at each poll.
 - `Error::merged_into()`: on the HTTP 404 (`not_found`) for a sports event
   that was merged into another event, the id to use instead, from the
   error's `merged_into`. `None` for every other error.
@@ -95,8 +99,8 @@ Sports odds, matched across venues.
     `odds.get(event_id, timestamp, SportsOddsParams)`: the prices at an
     instant (`MetaResponse<SportsOdds>`, with `SportsVenueOdds`,
     `SportsMarket` and `SportsOutcome`). `odds.history(event_id,
-    SportsOddsHistoryParams)`: every change of every outcome's price, status
-    or line over a window, as `CursorResponse<Vec<SportsOddsChange>>`;
+    SportsOddsHistoryParams)`: every recorded change of every outcome's
+    price, status or line over a window, as `CursorResponse<Vec<SportsOddsChange>>`;
     `odds.iterate_history()` returns a `CursorPages` pager.
 - Each outcome carries the takeable price as an implied probability
   (`prob`) with decimal and American odds, the venue's own number

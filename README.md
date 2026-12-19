@@ -21,7 +21,7 @@ Build async Rust services on Hyperliquid and Lighter market data: typed response
 - **Every wallet's positions.** Current, as of any instant, hourly history and a fill-by-fill change log.
 - **Live, replay and mempool.** Behind the `websocket` feature: live channels, historical replay, and pending Hyperliquid transactions on Pro and above.
 - **Webhooks.** Size a rule before you create it, manage endpoints and subscriptions, and verify every delivery.
-- **Sports odds across venues.** Moneyline, spread and total prices for each game, matched across venues into one event, now, at any instant or every change over a window. See [Sports Odds](#sports-odds).
+- **Sports odds across venues.** Moneyline, spread and total prices for each game, matched across venues into one event, now, at any instant or every recorded change over a window. See [Sports Odds](#sports-odds).
 - **Trade intent, USDC flows, moving-average breadth, positioning and momentum.** On Build and above: why each market traded, every USDC flow into and out of HyperCore, the share of perps above their n-day average, a cross-section of every perp's open interest, flow and liquidations, and the momentum factor's scores and returns.
 
 ## Installation
@@ -1961,6 +1961,12 @@ Polymarket (`polymarket`) and Polymarket US (`polymarket_us`).
 its prices, its fee schedule and the first instant it is served (`available_from`);
 `client.sports.coverage.get()` returns each venue's coverage gaps.
 
+HIP-4 and Polymarket prices are recorded on every venue update; Kalshi and
+Polymarket US are polled, about every minute near game time and otherwise every
+10 minutes, so their history holds the prices seen at each poll.
+
+Prices come from each venue's public market data. 0xArchive is not affiliated with or endorsed by Kalshi, Polymarket, Polymarket US or Hyperliquid; their names and marks belong to their owners. Odds are recorded market data, not betting or investment advice.
+
 ```rust
 use chrono::{Duration, Utc};
 use oxarchive::{
@@ -2016,7 +2022,7 @@ for venue in &odds.data.venues {
 // The prices at another instant
 let earlier = client.sports.odds.get(&event.event_id, Some(day_ago.into()), SportsOddsParams::default()).await?;
 
-// Every change over a window, across venues, in time order
+// Every recorded change over a window, across venues, in time order
 let mut pages = client.sports.odds.iterate_history(&event.event_id, SportsOddsHistoryParams {
     market: Some(SportsMarketFilter::Spread),
     start: Some(day_ago.into()),

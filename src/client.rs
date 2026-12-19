@@ -175,7 +175,7 @@ pub struct OxArchive {
     pub data_quality: DataQualityResource,
     /// Sports odds matched across venues: leagues, venues, coverage, events
     /// and each venue's prices for an event, now, at an instant or every
-    /// change over a window. `client.sports.venues.list()` gives each
+    /// recorded change over a window. `client.sports.venues.list()` gives each
     /// venue's first served instant.
     pub sports: SportsResource,
     /// Webhook management: the event catalog, plan limits, endpoints,
