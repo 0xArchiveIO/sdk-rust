@@ -233,6 +233,7 @@ fn unknown_values_are_kept_and_read_as_none() {
 async fn a_filing_whose_text_is_not_held_is_an_empty_list_that_says_why() {
     let server = MockServer::start().await;
     // An illustrative accession number of a filing older than the text archive.
+    // The notice is the API's first sentence only (shortened).
     Mock::given(method("GET"))
         .and(path("/v1/sec/filings/0000000001-90-000001/documents"))
         .respond_with(ok(
@@ -240,7 +241,7 @@ async fn a_filing_whose_text_is_not_held_is_an_empty_list_that_says_why() {
             json!({
                 "count": 0,
                 "request_id": "req-1",
-                "notice": "The text of this filing is not held. New filings are read within about a minute of acceptance, and every filing in SEC's daily feed archive, which starts on 1995-09-15 (with some filings back to 1992) and has no files for 1996-04-01 to 1996-09-30. SEC's own copy is at the filing's index page.",
+                "notice": "The text of this filing is not held.",
                 "coverage_from": "1992-07-28T04:00:00.000Z"
             }),
         ))

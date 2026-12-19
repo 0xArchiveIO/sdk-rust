@@ -30,9 +30,10 @@ The text of SEC EDGAR filings, on Build and above. Source: SEC EDGAR.
 
 Text is held for HTML, XML and plain-text documents; attachments (images,
 PDFs, spreadsheets, archives), raw XBRL and asset-level data are listed
-without it. Coverage: filings from 1992-07-28 04:00 UTC, from SEC's daily
-feed archive (which starts on 1995-09-15 with some filings back to 1992 and
-has no files for 1996-04-01 to 1996-09-30), and new filings within about a
+without it. Filing text is being loaded from SEC's daily feed archive
+(1995-09-15 onward, with some filings back to 1992 and no files for
+1996-04-01 to 1996-09-30); coverage grows daily until complete. The floor is
+1992-07-28 04:00 UTC. The text of a new filing is usually held within a
 minute of acceptance. Included with the Build, Pro, Scale and Enterprise
 plans; each call costs 1 credit.
 

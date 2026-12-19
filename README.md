@@ -142,7 +142,7 @@ them.
 | Lighter (Robinhood Chain) | Candles from 2026-06-26 20:10; trades and liquidations from 2026-06-26 20:10:26 (venue launch); order book, OI, funding, and price history from 2026-08-22 18:43 | Second Lighter deployment, quoted in USDG, with perps (`BTC`) and spot pairs (`AAPL-USDG`); list them with `client.rh_lighter.instruments.list()`. No L3. |
 | Build-and-above datasets | Trade intent hourly from 2025-05-25 15:00 (HIP-3 from 2025-10-13 12:00), minute intervals from 2026-07-14, second intervals for the last 3 days; USDC flows from 2025-09-27 09:33; moving-average breadth per length (see [below](#trade-intent-usdc-flows-moving-average-breadth-and-positioning)); positioning for the current window only; the momentum factor from 2025-05-24 01:00 | Build, Pro, Scale and Enterprise plans. Hyperliquid core and HIP-3; USDC flows and the momentum factor on Hyperliquid core only. |
 | Sports odds | Each venue's first served instant is `available_from` on `client.sports.venues.list()`, and `client.sports.coverage.get()` lists its coverage gaps | Main game lines (moneyline, spread and total), matched across venues into canonical events. Every plan includes them. See [Sports Odds](#sports-odds). |
-| SEC EDGAR | Filings from 1980-01-02 05:00 (filings accepted before 2002-04-29 carry SEC's placeholder acceptance time, midnight Eastern); document text from 1992-07-28 04:00 (SEC's daily feed archive from 1995-09-15, with some filings back to 1992, none for 1996-04-01 to 1996-09-30); financial facts from filings dated 2009-04-15; HIP-3 filings with the perp's reaction from 2026-02-16 16:57 | Build, Pro, Scale and Enterprise plans. Source: SEC EDGAR. See [SEC EDGAR Filings and Financial Facts](#sec-edgar-filings-and-financial-facts). |
+| SEC EDGAR | Filings from 1980-01-02 05:00 (filings accepted before 2002-04-29 carry SEC's placeholder acceptance time, midnight Eastern); document text from 1992-07-28 04:00 (loaded from SEC's daily feed archive, 1995-09-15 onward, with some filings back to 1992 and none for 1996-04-01 to 1996-09-30; coverage grows daily until complete); financial facts from filings dated 2009-04-15; HIP-3 filings with the perp's reaction from 2026-02-16 16:57 | Build, Pro, Scale and Enterprise plans. Source: SEC EDGAR. See [SEC EDGAR Filings and Financial Facts](#sec-edgar-filings-and-financial-facts). |
 | Account positions | Hyperliquid core change log from 2025-05-25, HIP-3 from 2025-10-13, hourly snapshots from 2026-06-07, live every 5 minutes; wallet funding payments from 2025-09-27 10:00 (HIP-3 from 2025-10-13 13:00). Lighter mainnet from 2025-01-17, Robinhood Chain from 2026-06-26, hourly, live every 2 minutes | Perp positions per wallet or account, as of any time in coverage. See [Account Positions](#account-positions). |
 
 ## Free Plan
@@ -2213,10 +2213,12 @@ for f in &page.data {
   every page and joins them. A document whose text is not held is `ErrorCode::NotFound`,
   and the message names SEC's copy. `text_truncated` is `true` for a document longer
   than 64 MB as filed, whose text stops there.
-- **Text coverage.** Filings from 1992-07-28 04:00 UTC: every filing in SEC's daily feed
-  archive, which starts on 1995-09-15 with some filings back to 1992 and has no files
-  for 1996-04-01 to 1996-09-30, and new filings within about a minute of acceptance.
-  Before the archive, the list carries `meta.coverage_from`.
+- **Text coverage.** Filing text is being loaded from SEC's daily feed archive
+  (1995-09-15 onward); coverage grows daily until complete. The floor is 1992-07-28
+  04:00 UTC: the archive carries some filings back to 1992, and it has no files for
+  1996-04-01 to 1996-09-30. The text of a new filing is usually held within a minute of
+  acceptance. A filing whose text is not held is an empty list with `meta.notice`, and
+  one accepted before the floor also carries `meta.coverage_from`.
 - **Point in time.** `facts.history()` returns one value per period (taxonomy, unit,
   period start and end). With `as_of`, only values from filings accepted by then count,
   the latest per period: until a later filing restates or revises a value, the
