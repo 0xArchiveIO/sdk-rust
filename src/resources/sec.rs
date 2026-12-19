@@ -1,6 +1,6 @@
-//! SEC EDGAR filings and financial facts: every company's filings with their
-//! exact acceptance time, each company's reported XBRL values as known at any
-//! past time, and the companies with their Hyperliquid markets. Source: SEC
+//! SEC EDGAR filings and financial facts: filings from 1980, each with its
+//! acceptance time to the second, each company's reported XBRL values as known
+//! at any past time, and the companies with their Hyperliquid markets. Source: SEC
 //! EDGAR.
 //!
 //! The filings of companies with a HIP-3 market, each with what the perp did
@@ -218,8 +218,8 @@ pub struct SecFactsParams {
     /// Latest period end; the UTC date counts.
     pub end: Option<Timestamp>,
     /// What was known at this time: only values from filings accepted by
-    /// then, the latest per period. Before a restatement that is the
-    /// first-reported value; after it, the restated one. Default: now.
+    /// then, the latest per period: until a later filing restates or revises
+    /// a value, the first-reported one; after it, the new one. Default: now.
     pub as_of: Option<Timestamp>,
 }
 
@@ -291,11 +291,14 @@ fn pin_end(end: &mut Option<Timestamp>, cursor: &Option<String>) {
     }
 }
 
-/// Every company's SEC EDGAR filings, as `client.sec.filings`.
+/// SEC EDGAR filings, as `client.sec.filings`.
 ///
 /// One item per filing with every filer, newest first by acceptance time
-/// (to the second, UTC). `observed_at` is when 0xArchive first held the
-/// filing; for filings loaded from SEC's archive it equals `accepted_at`.
+/// (to the second, UTC). For filings loaded from SEC's archive (everything
+/// accepted before 2026-12-18 22:30 UTC), `observed_at` equals
+/// `accepted_at` and does not mark when 0xArchive held it; filings the
+/// nightly refresh adds carry the refresh time. For filings the live poll
+/// catches, it is when 0xArchive first held them.
 #[derive(Debug, Clone)]
 pub struct SecFilingsResource {
     http: HttpClient,
@@ -320,7 +323,7 @@ impl SecFilingsResource {
             .await
     }
 
-    /// Walk every filing of the window, newest first, following
+    /// Walk the window's filings page by page, newest first, following
     /// `next_cursor`.
     ///
     /// When `end` is `None` it is fixed to the current time once, before the
@@ -365,9 +368,9 @@ impl SecFactsResource {
     /// (`GET /v1/sec/facts`).
     ///
     /// `first_value`, `first_accession` and `reports` on each row show
-    /// whether the period was restated. Not paged: more than 20,000 reports
-    /// in one call is refused with HTTP 400; pass `unit`, or narrow `start`
-    /// and `end`. `meta.as_of` echoes `as_of`.
+    /// whether a later filing restated or revised the period's value. Not
+    /// paged: more than 20,000 reports in one call is refused with HTTP 400;
+    /// pass `unit`, or narrow `start` and `end`. `meta.as_of` echoes `as_of`.
     pub async fn history(&self, params: SecFactsParams) -> Result<MetaResponse<Vec<SecFact>>> {
         let qp = params.query()?;
         self.http
@@ -442,7 +445,7 @@ impl SecCompaniesResource {
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct SecResource {
-    /// Every company's filings, and one filing by accession number.
+    /// Filings, and one filing by accession number.
     pub filings: SecFilingsResource,
     /// Each company's reported XBRL values, as known at any past time.
     pub facts: SecFactsResource,
@@ -495,7 +498,7 @@ impl Hip3FilingsResource {
         self.http.get_with_cursor(HIP3_FILINGS_PATH, &qp).await
     }
 
-    /// Walk every filing of the window, newest first, following
+    /// Walk the window's filings page by page, newest first, following
     /// `next_cursor`.
     ///
     /// When `end` is `None` it is fixed to the current time once, before the

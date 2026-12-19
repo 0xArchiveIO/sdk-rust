@@ -5,10 +5,12 @@
 //! query the SDK sends as well as how it parses the answer. The bodies are
 //! shaped like the API's JSON for these routes, field for field, with SEC's
 //! own values for the filings and facts: NVIDIA's Q3 FY2027 results 8-K
-//! (accepted 2026-11-17 16:20:51 ET), a Form 3 naming NVIDIA and an insider,
-//! and the FY2017 Q1 net income NVIDIA first reported in May 2016 and
-//! restated in the 10-Q accepted 2016-11-22. The reaction's mids are the
-//! xyz:NVDA order book's at each point.
+//! (accepted 2026-11-17 16:20:51 ET), an insider's Form 3 under NVIDIA (the
+//! insider's name is not reproduced), and NVIDIA's net income for the quarter
+//! ended 2016-05-01, first reported in the 10-Q accepted 2016-05-25 and
+//! revised in the Q3 10-Q accepted 2016-11-22 (a retrospective accounting
+//! change). The reaction's mids are the xyz:NVDA order book's at each point,
+//! as the API serves them.
 
 use std::collections::BTreeMap;
 
@@ -124,8 +126,9 @@ fn nvda_8k() -> Value {
     })
 }
 
-/// A Form 3 under the issuer and the insider, with the values the API
-/// leaves null where they are unknown.
+/// An insider's Form 3, under the issuer and the insider (whose name is
+/// not reproduced here), with the values the API leaves null where they are
+/// unknown.
 fn form_3() -> Value {
     json!({
         "accession": FORM_3,
@@ -139,7 +142,7 @@ fn form_3() -> Value {
         "observed_at_ms": null,
         "companies": [
             {"cik": 1045810, "name": "NVIDIA CORP"},
-            {"cik": 1197649, "name": "HUANG JEN HSUN"}
+            {"cik": 1197649, "name": "REPORTING OWNER"}
         ],
         "primary_document": "xslF345X06/wk-form3_1796262602.xml",
         "size_bytes": 19863,
@@ -172,7 +175,7 @@ fn nvda_reaction() -> Value {
         "at": point("2026-11-17T21:20:51.000Z", ACCEPTED_MS, 160.36, None),
         "5m": point("2026-11-17T21:25:51.000Z", 1_794_950_751_000, 158.785, Some(-0.98)),
         "1h": point("2026-11-17T22:20:51.000Z", 1_794_954_051_000, 157.97, Some(-1.49)),
-        "24h": point("2026-11-18T21:20:51.000Z", 1_795_036_851_000, 151.455, Some(-5.55)),
+        "24h": point("2026-11-18T21:20:51.000Z", 1_795_036_851_000, 151.45499999999998, Some(-5.55)),
         "next_open": point("2026-11-18T14:30:00.000Z", 1_795_012_200_000, 159.215, Some(-0.71)),
         "measured_at": "2026-11-18T21:21:52.000Z"
     })
@@ -301,7 +304,8 @@ async fn filings_send_the_filters_and_read_every_field() {
     assert_eq!(g.is_xbrl, Some(false));
     assert_eq!(g.is_inline_xbrl, None);
     assert_eq!(g.companies.len(), 2);
-    assert_eq!(g.companies[1].name, "HUANG JEN HSUN");
+    assert_eq!(g.companies[1].cik, 1_197_649);
+    assert_eq!(g.companies[1].name, "REPORTING OWNER");
 }
 
 #[tokio::test]
@@ -529,8 +533,9 @@ async fn facts_are_read_as_known_at_as_of() {
         .and(path("/v1/sec/facts"))
         .respond_with(|r: &Request| {
             let q = sent(r);
-            // Before the restating 10-Q was accepted (2016-11-22 21:29:33 UTC),
-            // the first-reported value; after it, the restated one.
+            // Before the Q3 10-Q that revised the quarter was accepted
+            // (2016-11-22 21:29:33 UTC), the first-reported value; after it, the
+            // revised one.
             let row = if q.get("as_of").map(String::as_str) == Some("1479848400000") {
                 net_income(
                     196000000.0,
@@ -786,6 +791,7 @@ async fn hip3_filings_carry_each_markets_reaction() {
         r.after_24h.time.as_deref(),
         Some("2026-11-18T21:20:51.000Z")
     );
+    assert_eq!(r.after_24h.mid, Some(151.45499999999998));
     assert_eq!(r.after_24h.move_pct, Some(-5.55));
     assert_eq!(r.next_open.time_ms, Some(1_795_012_200_000));
     assert_eq!(r.next_open.move_pct, Some(-0.71));

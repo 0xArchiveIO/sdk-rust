@@ -208,9 +208,9 @@
 //!
 //! ## SEC EDGAR filings and financial facts
 //!
-//! `client.sec` reads every company's SEC filings with their exact
-//! acceptance time (`filings.list()`, `filings.iterate()`, `filings.get()`),
-//! each company's reported XBRL values as known at any past time
+//! `client.sec` reads SEC EDGAR filings from 1980, each with its acceptance
+//! time to the second (`filings.list()`, `filings.iterate()`,
+//! `filings.get()`), each company's reported XBRL values as known at any past time
 //! (`facts.history()`, with `as_of`), and companies by CIK, ticker or name
 //! (`companies.list()`). `client.hyperliquid.hip3.filings` lists the
 //! filings of companies with a HIP-3 market, each with what the perp did

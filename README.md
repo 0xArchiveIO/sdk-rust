@@ -22,7 +22,7 @@ Build async Rust services on Hyperliquid and Lighter market data: typed response
 - **Live, replay and mempool.** Behind the `websocket` feature: live channels, historical replay, and pending Hyperliquid transactions on Pro and above.
 - **Webhooks.** Size a rule before you create it, manage endpoints and subscriptions, and verify every delivery.
 - **Sports odds across venues.** Moneyline, spread and total prices for each game, matched across venues into one event, now, at any instant or every recorded change over a window. See [Sports Odds](#sports-odds).
-- **SEC EDGAR filings, point in time.** Every company filing with its exact acceptance time, each company's reported financial values as known at any past time, and what the HIP-3 perp did after each filing. Build and above. See [SEC EDGAR Filings and Financial Facts](#sec-edgar-filings-and-financial-facts).
+- **SEC EDGAR filings, point in time.** SEC EDGAR filings from 1980, each with its acceptance time to the second, each company's reported financial values as known at any past time, and what the HIP-3 perp did after each filing. Build and above. See [SEC EDGAR Filings and Financial Facts](#sec-edgar-filings-and-financial-facts).
 - **Trade intent, USDC flows, moving-average breadth, positioning and momentum.** On Build and above: why each market traded, every USDC flow into and out of HyperCore, the share of perps above their n-day average, a cross-section of every perp's open interest, flow and liquidations, and the momentum factor's scores and returns.
 
 ## Installation
@@ -142,7 +142,7 @@ them.
 | Lighter (Robinhood Chain) | Candles from 2026-06-26 20:10; trades and liquidations from 2026-06-26 20:10:26 (venue launch); order book, OI, funding, and price history from 2026-08-22 18:43 | Second Lighter deployment, quoted in USDG, with perps (`BTC`) and spot pairs (`AAPL-USDG`); list them with `client.rh_lighter.instruments.list()`. No L3. |
 | Build-and-above datasets | Trade intent hourly from 2025-05-25 15:00 (HIP-3 from 2025-10-13 12:00), minute intervals from 2026-07-14, second intervals for the last 3 days; USDC flows from 2025-09-27 09:33; moving-average breadth per length (see [below](#trade-intent-usdc-flows-moving-average-breadth-and-positioning)); positioning for the current window only; the momentum factor from 2025-05-24 01:00 | Build, Pro, Scale and Enterprise plans. Hyperliquid core and HIP-3; USDC flows and the momentum factor on Hyperliquid core only. |
 | Sports odds | Each venue's first served instant is `available_from` on `client.sports.venues.list()`, and `client.sports.coverage.get()` lists its coverage gaps | Main game lines (moneyline, spread and total), matched across venues into canonical events. Every plan includes them. See [Sports Odds](#sports-odds). |
-| SEC EDGAR | Filings from 1980-01-02 05:00 (filings before 2001 carry SEC's midnight-Eastern placeholder as their acceptance time); financial facts from filings dated 2009-04-15; HIP-3 filings with the perp's reaction from 2026-02-16 16:57 | Build, Pro, Scale and Enterprise plans. Source: SEC EDGAR. See [SEC EDGAR Filings and Financial Facts](#sec-edgar-filings-and-financial-facts). |
+| SEC EDGAR | Filings from 1980-01-02 05:00 (filings accepted before 2002-04-29 carry SEC's placeholder acceptance time, midnight Eastern); financial facts from filings dated 2009-04-15; HIP-3 filings with the perp's reaction from 2026-02-16 16:57 | Build, Pro, Scale and Enterprise plans. Source: SEC EDGAR. See [SEC EDGAR Filings and Financial Facts](#sec-edgar-filings-and-financial-facts). |
 | Account positions | Hyperliquid core change log from 2025-05-25, HIP-3 from 2025-10-13, hourly snapshots from 2026-06-07, live every 5 minutes; wallet funding payments from 2025-09-27 10:00 (HIP-3 from 2025-10-13 13:00). Lighter mainnet from 2025-01-17, Robinhood Chain from 2026-06-26, hourly, live every 2 minutes | Perp positions per wallet or account, as of any time in coverage. See [Account Positions](#account-positions). |
 
 ## Free Plan
@@ -2071,9 +2071,9 @@ while let Some(page) = pages.next_page().await? {
 
 ### SEC EDGAR Filings and Financial Facts
 
-Every company's SEC filings with their exact acceptance time, each company's
-reported XBRL values as known at any past time, and, for companies with a HIP-3
-market, what the perp did after each filing. Source: SEC EDGAR. 0xArchive is not
+SEC EDGAR filings from 1980, each with its acceptance time to the second, each
+company's reported XBRL values as known at any past time, and, for companies with a
+HIP-3 market, what the perp did after each filing. Source: SEC EDGAR. 0xArchive is not
 affiliated with or endorsed by the SEC.
 
 | Method | Route | Returns |
@@ -2113,7 +2113,7 @@ while let Some(page) = pages.next_page().await? {
 let filing = client.sec.filings.get("0001045810-26-000088").await?;
 println!("{:?} {:?}", filing.items.iter().map(|i| &i.code).collect::<Vec<_>>(), filing.url);
 
-// Net income as it was known before a restating filing
+// Net income as it was known before a later filing revised it
 let known_then = client.sec.facts.history(SecFactsParams {
     ticker: Some("NVDA".into()),
     unit: Some("USD".into()),
@@ -2123,8 +2123,9 @@ let known_then = client.sec.facts.history(SecFactsParams {
     ..SecFactsParams::new("us-gaap:NetIncomeLoss")
 }).await?;
 for f in &known_then.data {
-    // 196000000 for 2016-02-01..2016-05-01; the 10-Q accepted 2016-11-22 21:29:33 UTC restated it to 208000000
-    println!("{:?}..{} {} restated={} reports={}", f.period_start, f.period_end, f.value, f.is_restated(), f.reports);
+    // 196000000 for the quarter ended 2016-05-01 (10-Q accepted 2016-05-25). The Q3 10-Q, accepted
+    // 2016-11-22 21:29:33 UTC, reported the same quarter as 208000000 (a retrospective accounting change).
+    println!("{:?}..{} {} first={} reports={}", f.period_start, f.period_end, f.value, f.first_value, f.reports);
 }
 
 // What the HIP-3 perp did after each earnings filing
@@ -2148,8 +2149,8 @@ for f in &page.data {
 ```
 
 - **Coverage.** Filings from 1980-01-02 05:00 UTC, the first acceptance time in SEC's
-  archive; filings before 2001 carry SEC's placeholder of midnight Eastern rather than an
-  exact acceptance time. Financial facts from filings dated 2009-04-15 on; the periods
+  archive. Filings accepted before 2002-04-29 carry SEC's placeholder acceptance time,
+  midnight Eastern. Financial facts from filings dated 2009-04-15 on; the periods
   they report reach further back. HIP-3 filings from 2026-02-16 16:57 UTC, the first
   HIP-3 order book; a `start` before it sets `meta.coverage_from` and `meta.notice`, and
   earlier filings of those companies are on `client.sec.filings`.
@@ -2159,16 +2160,18 @@ for f in &page.data {
   `ErrorCode::NotFound`, never matched to a company by ticker. `form` and `items` take up
   to 20 values each. Without a company the window defaults to the last 30 days; with
   one, to the whole archive.
-- **Clocks.** `accepted_at` is when EDGAR accepted the filing, to the second (UTC).
-  `observed_at` is when 0xArchive first held it; for filings loaded from SEC's archive it
-  equals `accepted_at`. Each time has a Unix-millisecond twin (`*_ms`), and an unknown
+- **Clocks.** `accepted_at` is when EDGAR accepted the filing, to the second (UTC). For
+  filings loaded from SEC's archive (everything accepted before 2026-12-18 22:30 UTC),
+  `observed_at` equals `accepted_at` and does not mark when 0xArchive held it; filings the
+  nightly refresh adds carry the refresh time. For filings the live poll catches,
+  `observed_at` is when 0xArchive first held them. Each time has a Unix-millisecond twin (`*_ms`), and an unknown
   time is `None`. `primary_document`, `size_bytes`, `url` and the XBRL flags of a filing
   received in the last day can be `None` until SEC's next nightly archive.
 - **Point in time.** `facts.history()` returns one value per period (taxonomy, unit,
   period start and end). With `as_of`, only values from filings accepted by then count,
-  the latest per period: before a restatement the first-reported value, after it the
-  restated one. `first_value`, `first_accession` and `reports` show whether a period was
-  restated. `start` and `end` bound the period end (the UTC date counts). Not paged: more
+  the latest per period: until a later filing restates or revises a value, the
+  first-reported one; after it, the new one. `first_value`, `first_accession` and
+  `reports` show whether a period's value changed. `start` and `end` bound the period end (the UTC date counts). Not paged: more
   than 20,000 reports in one call is refused with `ErrorCode::InvalidParameter`; pass
   `unit` or narrow `start` and `end`.
 - **Reactions.** Each HIP-3 market of a filing's company carries `reaction`: the order
@@ -2188,9 +2191,11 @@ for f in &page.data {
 - **Plans and credits.** Build, Pro, Scale and Enterprise plans; each call costs 1
   credit. On other plans the API answers HTTP 403 `forbidden`, and
   `Error::plan_required()` returns the plans that include `sec_filings` or `sec_facts`.
-- **Webhooks.** Where `client.webhooks.event_types()` lists `sec.filing`, a new filing can
-  be delivered as it arrives, filtered by `form`, `items`, `cik`, `ticker` or `market`;
-  `data.filing` has the shape of `client.sec.filings.get()`.
+- **Webhooks.** Where `client.webhooks.event_types()` lists `sec.filing`, a new filing is
+  delivered when 0xArchive holds it, usually within a minute of acceptance; a filing the
+  live poll misses is added by the nightly refresh, and the webhook delivers it then.
+  Filter by `form`, `items`, `cik`, `ticker` or `market`; `data.filing` has the shape of
+  `client.sec.filings.get()`.
 
 ## Data Quality Monitoring
 

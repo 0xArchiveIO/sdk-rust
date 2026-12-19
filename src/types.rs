@@ -4976,10 +4976,13 @@ pub struct SecFilingCompany {
 /// One SEC EDGAR filing with every filer, from `client.sec.filings`.
 ///
 /// Times are RFC 3339 UTC with a Unix-millisecond twin, `None` where unknown.
-/// `accepted_at` is when EDGAR accepted the filing, to the second; filings
-/// before 2001 carry SEC's placeholder of midnight Eastern rather than an
-/// exact time. `observed_at` is when 0xArchive first held the filing; for
-/// filings loaded from SEC's archive it equals `accepted_at`.
+/// `accepted_at` is when EDGAR accepted the filing, to the second. Filings
+/// accepted before 2002-04-29 carry SEC's placeholder acceptance time,
+/// midnight Eastern. For filings loaded from SEC's archive (everything
+/// accepted before 2026-12-18 22:30 UTC), `observed_at` equals
+/// `accepted_at` and does not mark when 0xArchive held it; filings the
+/// nightly refresh adds carry the refresh time. For filings the live poll
+/// catches, `observed_at` is when 0xArchive first held them.
 ///
 /// More fields may be added in minor releases, so the struct cannot be
 /// built with a literal outside this crate.
@@ -5004,7 +5007,10 @@ pub struct SecFiling {
     /// The period the filing reports on (`YYYY-MM-DD`), where it has one.
     #[serde(default)]
     pub period_of_report: Option<String>,
-    /// When 0xArchive first held the filing, RFC 3339 UTC.
+    /// When 0xArchive first held the filing, RFC 3339 UTC, for filings the
+    /// live poll catches. Equal to `accepted_at` for filings loaded from
+    /// SEC's archive, and the refresh time for filings the nightly refresh
+    /// adds.
     #[serde(default)]
     pub observed_at: Option<String>,
     /// `observed_at` in Unix milliseconds.
@@ -5129,7 +5135,8 @@ pub struct Hip3Filing {
 /// `value` is the report chosen for the period: the latest from filings
 /// accepted by `as_of`. `first_value` and `first_accession` are the
 /// period's first report and `reports` counts the reports known by then, so
-/// a `value` that differs from `first_value` was restated.
+/// a `value` that differs from `first_value` was restated or revised by a
+/// later filing.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct SecFact {
@@ -5177,8 +5184,8 @@ pub struct SecFact {
 }
 
 impl SecFact {
-    /// Whether the period was restated by `as_of`: its value differs from
-    /// the first-reported one.
+    /// Whether a later filing restated or revised the period's value by
+    /// `as_of`: its value differs from the first-reported one.
     pub fn is_restated(&self) -> bool {
         self.value != self.first_value
     }

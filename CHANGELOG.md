@@ -9,15 +9,16 @@ SEC EDGAR filings and financial facts, on Build and above. Source: SEC EDGAR.
 
 ### Added
 - `client.sec` (`SecResource`), which reads the SEC EDGAR routes (`/v1/sec`):
-  - `filings.list()` and `filings.iterate()`: every company's filings, newest
-    first by acceptance time, cursor paged (up to 200 per page), filtered by
-    `cik`, `ticker` or `market` (a Hyperliquid market, resolved through a
-    curated company map), `form` and Form 8-K `items`.
+  - `filings.list()` and `filings.iterate()`: SEC EDGAR filings from 1980,
+    each with its acceptance time to the second, newest first, cursor paged
+    (up to 200 per page), filtered by `cik`, `ticker` or `market` (a
+    Hyperliquid market, resolved through a curated company map), `form` and
+    Form 8-K `items`.
   - `filings.get(accession)`: one filing with every filer.
   - `facts.history()`: a company's reported values of one XBRL concept, one
     per period, as known at `as_of`. `first_value`, `first_accession` and
-    `reports` show whether a period was restated; `SecFact::is_restated()`
-    compares them.
+    `reports` show whether a later filing restated or revised a period's
+    value; `SecFact::is_restated()` compares them.
   - `companies.list()`: companies by CIK, ticker or part of the name, with
     their Hyperliquid markets.
 - `client.hyperliquid.hip3.filings` (`Hip3FilingsResource`): `list()` and
@@ -31,10 +32,10 @@ SEC EDGAR filings and financial facts, on Build and above. Source: SEC EDGAR.
   `SecReactionPoint`, and parameters `SecFilingsParams`, `SecFactsParams`,
   `SecCompaniesParams` and `Hip3FilingsParams`.
 
-Coverage: filings from 1980-01-02 05:00 UTC (filings before 2001 carry SEC's
-placeholder of midnight Eastern as their acceptance time), financial facts
-from filings dated 2009-04-15, and HIP-3 filings from 2026-02-16 16:57 UTC,
-the first HIP-3 order book. Included with the Build, Pro, Scale and
+Coverage: filings from 1980-01-02 05:00 UTC (filings accepted before
+2002-04-29 carry SEC's placeholder acceptance time, midnight Eastern),
+financial facts from filings dated 2009-04-15, and HIP-3 filings from
+2026-02-16 16:57 UTC, the first HIP-3 order book. Included with the Build, Pro, Scale and
 Enterprise plans; each call costs 1 credit. On other plans the API answers
 HTTP 403 `forbidden`, and `Error::plan_required()` returns the plans that
 include the dataset. 0xArchive is not affiliated with or endorsed by the SEC.
