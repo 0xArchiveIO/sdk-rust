@@ -3,6 +3,46 @@
 All notable changes to the `oxarchive` Rust SDK are tracked in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.22.0] - 2026-12-19
+
+SEC EDGAR filings and financial facts, on Build and above. Source: SEC EDGAR.
+
+### Added
+- `client.sec` (`SecResource`), which reads the SEC EDGAR routes (`/v1/sec`):
+  - `filings.list()` and `filings.iterate()`: SEC EDGAR filings from 1980,
+    each with its acceptance time to the second, newest first, cursor paged
+    (up to 200 per page), filtered by `cik`, `ticker` or `market` (a
+    Hyperliquid market, resolved through a curated company map), `form` and
+    Form 8-K `items`. With a company and no `start`, a company's filings page
+    back through its whole history, one window of up to 1,460 days per page;
+    a page can be short or empty while `has_more` is true, and `iterate()`
+    stops only when it is false.
+  - `filings.get(accession)`: one filing with every filer.
+  - `facts.history()`: a company's reported values of one XBRL concept, one
+    per period, as known at `as_of`. `first_value`, `first_accession` and
+    `reports` show whether a later filing restated or revised a period's
+    value; `SecFact::is_restated()` compares them.
+  - `companies.list()`: companies by CIK, ticker or part of the name, with
+    their Hyperliquid markets.
+- `client.hyperliquid.hip3.filings` (`Hip3FilingsResource`): `list()` and
+  `iterate()` over the filings of companies with a HIP-3 market
+  (`/v1/hyperliquid/hip3/filings`), each market with the perp's reaction:
+  the order book's mid at acceptance and at +5 minutes, +1 hour, +24 hours
+  and the next 09:30 ET open, with the move from acceptance. A missing mid is
+  `None`, never 0.
+- Types `SecFiling`, `SecItem`, `SecFilingCompany`, `SecFact`, `SecCompany`,
+  `SecCompanyMarket`, `Hip3Filing`, `Hip3FilingMarket`, `SecReaction` and
+  `SecReactionPoint`, and parameters `SecFilingsParams`, `SecFactsParams`,
+  `SecCompaniesParams` and `Hip3FilingsParams`.
+
+Coverage: filings from 1980-01-02 05:00 UTC (filings accepted before
+2002-04-29 carry SEC's placeholder acceptance time, midnight Eastern),
+financial facts from filings dated 2009-04-15, and HIP-3 filings from
+2026-02-16 16:57 UTC, the first HIP-3 order book. Included with the Build, Pro, Scale and
+Enterprise plans; each call costs 1 credit. On other plans the API answers
+HTTP 403 `forbidden`, and `Error::plan_required()` returns the plans that
+include the dataset. 0xArchive is not affiliated with or endorsed by the SEC.
+
 ## [1.21.0] - 2026-12-19
 
 Sports odds, matched across venues, on every plan.

@@ -25,6 +25,7 @@ pub mod breadth_ma;
 pub mod positioning;
 pub mod momentum;
 pub mod sports;
+pub mod sec;
 
 pub use orderbook::OrderBookResource;
 pub use trades::TradesResource;
@@ -68,4 +69,8 @@ pub use sports::{
     SportsCoverageParams, SportsCoverageResource, SportsEventsParams, SportsEventsResource,
     SportsLeaguesResource, SportsOddsHistoryParams, SportsOddsParams, SportsOddsResource,
     SportsResource, SportsVenuesResource,
+};
+pub use sec::{
+    Hip3FilingsParams, Hip3FilingsResource, SecCompaniesParams, SecCompaniesResource,
+    SecFactsParams, SecFactsResource, SecFilingsParams, SecFilingsResource, SecResource,
 };

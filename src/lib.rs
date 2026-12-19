@@ -9,7 +9,8 @@
 //! outcome markets) and Lighter.
 //! Lighter has two deployments, mainnet (`client.lighter`) and Robinhood
 //! Chain (`client.rh_lighter`). Sports odds, matched across venues into one
-//! event per game, are on `client.sports`.
+//! event per game, are on `client.sports`, and SEC EDGAR filings and
+//! financial facts on `client.sec`.
 //!
 //! ## Quick start
 //!
@@ -205,6 +206,52 @@
 //! # }
 //! ```
 //!
+//! ## SEC EDGAR filings and financial facts
+//!
+//! `client.sec` reads SEC EDGAR filings from 1980, each with its acceptance
+//! time to the second (`filings.list()`, `filings.iterate()`,
+//! `filings.get()`), each company's reported XBRL values as known at any past time
+//! (`facts.history()`, with `as_of`), and companies by CIK, ticker or name
+//! (`companies.list()`). `client.hyperliquid.hip3.filings` lists the
+//! filings of companies with a HIP-3 market, each with what the perp did
+//! after it. Build, Pro, Scale and Enterprise plans; 1 credit per call.
+//! Source: SEC EDGAR.
+//!
+//! ```no_run
+//! # use oxarchive::{Hip3FilingsParams, OxArchive, SecFactsParams};
+//! # async fn example() -> oxarchive::Result<()> {
+//! # let client = OxArchive::new("key")?;
+//! let page = client
+//!     .hyperliquid
+//!     .hip3
+//!     .filings
+//!     .list(Hip3FilingsParams {
+//!         symbol: Some("xyz:NVDA".into()),
+//!         items: vec!["2.02".into()],
+//!         ..Default::default()
+//!     })
+//!     .await?;
+//! for f in &page.data {
+//!     for m in &f.markets {
+//!         if let Some(r) = &m.reaction {
+//!             println!("{} {} {}: 1h {:?}%", f.filing.accession, f.filing.form, m.symbol, r.after_1h.move_pct);
+//!         }
+//!     }
+//! }
+//! let known_then = client
+//!     .sec
+//!     .facts
+//!     .history(SecFactsParams {
+//!         ticker: Some("NVDA".into()),
+//!         as_of: Some("2016-11-22T21:00:00Z".into()),
+//!         ..SecFactsParams::new("us-gaap:NetIncomeLoss")
+//!     })
+//!     .await?;
+//! println!("{} periods", known_then.data.len());
+//! # Ok(())
+//! # }
+//! ```
+//!
 //! ## Webhooks
 //!
 //! `client.webhooks` manages webhook delivery: the event catalog, plan
@@ -250,7 +297,7 @@
 //! replay:
 //!
 //! ```toml
-//! oxarchive = { version = "1.21", features = ["websocket"] }
+//! oxarchive = { version = "1.22", features = ["websocket"] }
 //! ```
 //!
 //! Live subscriptions cover the supported Hyperliquid channels and four
@@ -325,6 +372,13 @@ pub use resources::trade_intent::TradeIntentParams;
 pub use resources::usdc_flows::{UsdcFlowVolumeParams, UsdcFlowsParams};
 pub use resources::breadth_ma::BreadthMaHistoryParams;
 pub use resources::momentum::MomentumReturnsParams;
+pub use resources::sec::{
+    Hip3FilingsParams, SecCompaniesParams, SecFactsParams, SecFilingsParams, SecResource,
+};
+pub use types::{
+    Hip3Filing, Hip3FilingMarket, SecCompany, SecCompanyMarket, SecFact, SecFiling,
+    SecFilingCompany, SecItem, SecReaction, SecReactionPoint,
+};
 pub use resources::sports::{
     SportsCoverageParams, SportsEventsParams, SportsOddsHistoryParams, SportsOddsParams,
     SportsResource,
