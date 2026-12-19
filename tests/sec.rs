@@ -101,7 +101,7 @@ async fn requests(server: &MockServer) -> Vec<(String, BTreeMap<String, String>)
 // ---------------------------------------------------------------------------
 
 /// NVIDIA's Q3 FY2027 results 8-K, as loaded from SEC's archive
-/// (`observed_at` equals `accepted_at`).
+/// (`observed_at` null: the time 0xArchive first held it was not recorded).
 fn nvda_8k() -> Value {
     json!({
         "accession": NVDA_8K,
@@ -114,8 +114,8 @@ fn nvda_8k() -> Value {
         "accepted_at_ms": ACCEPTED_MS,
         "filed_date": "2026-11-17",
         "period_of_report": "2026-11-17",
-        "observed_at": "2026-11-17T21:20:51.000Z",
-        "observed_at_ms": ACCEPTED_MS,
+        "observed_at": null,
+        "observed_at_ms": null,
         "companies": [{"cik": 1045810, "name": "NVIDIA CORP"}],
         "primary_document": "nvda-20261117.htm",
         "size_bytes": 1062246,
@@ -280,7 +280,8 @@ async fn filings_send_the_filters_and_read_every_field() {
     );
     assert_eq!(f.accepted_at.as_deref(), Some("2026-11-17T21:20:51.000Z"));
     assert_eq!(f.accepted_at_ms, Some(ACCEPTED_MS));
-    assert_eq!(f.observed_at_ms, f.accepted_at_ms);
+    assert_eq!(f.observed_at, None);
+    assert_eq!(f.observed_at_ms, None);
     assert_eq!(f.filed_date, "2026-11-17");
     assert_eq!(f.period_of_report.as_deref(), Some("2026-11-17"));
     assert_eq!(f.companies[0].cik, 1_045_810);
@@ -379,8 +380,8 @@ fn nvda_10q_2016() -> Value {
         "accepted_at_ms": 1_479_850_173_000_i64,
         "filed_date": "2016-11-22",
         "period_of_report": "2016-10-30",
-        "observed_at": "2016-11-22T21:29:33.000Z",
-        "observed_at_ms": 1_479_850_173_000_i64,
+        "observed_at": null,
+        "observed_at_ms": null,
         "companies": [{"cik": 1045810, "name": "NVIDIA CORP"}],
         "primary_document": "nvda2017q310q.htm",
         "size_bytes": 8076804,
@@ -443,6 +444,71 @@ async fn a_company_walk_continues_through_an_empty_page() {
         assert_eq!(q["end"], end);
         assert_eq!(q.get("cursor").map(String::as_str), cursor);
     }
+}
+
+#[tokio::test]
+async fn a_company_walk_reads_a_run_of_empty_pages_to_the_last() {
+    // The shape of NVIDIA's 10-K walk (ticker NVDA, form 10-K, limit 200):
+    // twelve windows of up to 1,460 days, the last five empty, and only the
+    // twelfth with has_more false.
+    let server = MockServer::start().await;
+    let sizes = [4usize, 4, 4, 4, 4, 4, 1, 0, 0, 0, 0, 0];
+    let cursors: Vec<String> = (0..11i64)
+        .map(|i| {
+            format!(
+                "{}_9999999999-99-999999",
+                1_671_565_959_963 - i * 126_144_000_001
+            )
+        })
+        .collect();
+    let answers = cursors.clone();
+    Mock::given(method("GET"))
+        .and(path("/v1/sec/filings"))
+        .respond_with(move |r: &Request| {
+            let i = match sent(r).get("cursor") {
+                None => 0,
+                Some(c) => match answers.iter().position(|x| x == c) {
+                    Some(p) => p + 1,
+                    None => return ResponseTemplate::new(500),
+                },
+            };
+            let rows = Value::Array(vec![form_3(); sizes[i]]);
+            ok(
+                rows,
+                page_meta(sizes[i], answers.get(i).map(String::as_str)),
+            )
+        })
+        .mount(&server)
+        .await;
+    let mut pages = client(&server)
+        .sec
+        .filings
+        .iterate(SecFilingsParams {
+            ticker: Some("NVDA".into()),
+            form: vec!["10-K".into()],
+            limit: Some(200),
+            ..Default::default()
+        })
+        .unwrap();
+    let mut seen = vec![];
+    while let Some(page) = pages.next_page().await.unwrap() {
+        seen.push((page.data.len(), page.has_more));
+    }
+    let expected: Vec<(usize, bool)> = sizes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (*n, i < 11))
+        .collect();
+    assert_eq!(seen, expected);
+    assert_eq!(seen.iter().map(|(n, _)| n).sum::<usize>(), 25);
+    let sent_cursors: Vec<Option<String>> = requests(&server)
+        .await
+        .into_iter()
+        .map(|(_, q)| q.get("cursor").cloned())
+        .collect();
+    let mut want = vec![None];
+    want.extend(cursors.into_iter().map(Some));
+    assert_eq!(sent_cursors, want);
 }
 
 #[tokio::test]
@@ -538,6 +604,8 @@ async fn one_filing_is_read_by_accession() {
     let f = c.sec.filings.get(&format!(" {NVDA_8K} ")).await.unwrap();
     assert_eq!(f.accession, NVDA_8K);
     assert_eq!(f.items[1].code, "9.01");
+    assert_eq!(f.observed_at, None);
+    assert_eq!(f.observed_at_ms, None);
 
     let err = c.sec.filings.get("0001045810-26-999999").await.unwrap_err();
     assert_eq!(err.status(), Some(404));
@@ -627,6 +695,16 @@ async fn bad_arguments_are_refused_before_sending() {
             .map(|_| ()),
     );
     refused(c.sec.filings.get("  ").await.map(|_| ()));
+    for malformed in [
+        "abc",
+        "0001045810-26-00008",
+        "0001045810_26_000088",
+        "1045810-26-000088",
+    ] {
+        let m = refused(c.sec.filings.get(malformed).await.map(|_| ()));
+        assert!(m.contains("accession number"), "{m}");
+        refused(c.sec.filings.documents(malformed).await.map(|_| ()));
+    }
     assert!(c
         .sec
         .filings
@@ -922,6 +1000,8 @@ async fn hip3_filings_carry_each_markets_reaction() {
 
     let f = &page.data[0];
     assert_eq!(f.filing.accession, NVDA_8K);
+    assert_eq!(f.filing.observed_at, None);
+    assert_eq!(f.filing.observed_at_ms, None);
     assert_eq!(f.filing.items[0].code, "2.02");
     let m = &f.markets[0];
     assert_eq!(m.symbol, "xyz:NVDA");

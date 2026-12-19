@@ -142,7 +142,7 @@ them.
 | Lighter (Robinhood Chain) | Candles from 2026-06-26 20:10; trades and liquidations from 2026-06-26 20:10:26 (venue launch); order book, OI, funding, and price history from 2026-08-22 18:43 | Second Lighter deployment, quoted in USDG, with perps (`BTC`) and spot pairs (`AAPL-USDG`); list them with `client.rh_lighter.instruments.list()`. No L3. |
 | Build-and-above datasets | Trade intent hourly from 2025-05-25 15:00 (HIP-3 from 2025-10-13 12:00), minute intervals from 2026-07-14, second intervals for the last 3 days; USDC flows from 2025-09-27 09:33; moving-average breadth per length (see [below](#trade-intent-usdc-flows-moving-average-breadth-and-positioning)); positioning for the current window only; the momentum factor from 2025-05-24 01:00 | Build, Pro, Scale and Enterprise plans. Hyperliquid core and HIP-3; USDC flows and the momentum factor on Hyperliquid core only. |
 | Sports odds | Each venue's first served instant is `available_from` on `client.sports.venues.list()`, and `client.sports.coverage.get()` lists its coverage gaps | Main game lines (moneyline, spread and total), matched across venues into canonical events. Every plan includes them. See [Sports Odds](#sports-odds). |
-| SEC EDGAR | Filings from 1980-01-02 05:00 (filings accepted before 2002-04-29 carry SEC's placeholder acceptance time, midnight Eastern); document text from 1992-07-28 04:00 (loaded from SEC's daily feed archive, 1995-09-15 onward, with some filings back to 1992 and none for 1996-04-01 to 1996-09-30; coverage grows daily until complete); financial facts from filings dated 2009-04-15; HIP-3 filings with the perp's reaction from 2026-02-16 16:57 | Build, Pro, Scale and Enterprise plans. Source: SEC EDGAR. See [SEC EDGAR Filings and Financial Facts](#sec-edgar-filings-and-financial-facts). |
+| SEC EDGAR | Filings from 1980-01-02 05:00 (most filings accepted before 2002-04-29 carry SEC's placeholder acceptance time, midnight Eastern); document text being loaded from SEC's daily feed archive (1995-09-15 onward, none for 1996-04-01 to 1996-09-30; coverage grows daily until complete, and the current first date is `available_from` on the `sec_documents` row of `client.capabilities()`); financial facts from filings dated 2009-04-15; HIP-3 filings with the perp's reaction from 2026-02-16 16:57 | Build, Pro, Scale and Enterprise plans. Source: SEC EDGAR. See [SEC EDGAR Filings and Financial Facts](#sec-edgar-filings-and-financial-facts). |
 | Account positions | Hyperliquid core change log from 2025-05-25, HIP-3 from 2025-10-13, hourly snapshots from 2026-06-07, live every 5 minutes; wallet funding payments from 2025-09-27 10:00 (HIP-3 from 2025-10-13 13:00). Lighter mainnet from 2025-01-17, Robinhood Chain from 2026-06-26, hourly, live every 2 minutes | Perp positions per wallet or account, as of any time in coverage. See [Account Positions](#account-positions). |
 
 ## Free Plan
@@ -2074,7 +2074,8 @@ while let Some(page) = pages.next_page().await? {
 SEC EDGAR filings from 1980, each with its acceptance time to the second, the text of
 each filing's documents, each company's reported XBRL values as known at any past
 time, and, for companies with a HIP-3 market, what the perp did after each filing.
-Source: SEC EDGAR. 0xArchive is not affiliated with or endorsed by the SEC.
+Source: SEC EDGAR. 0xArchive is not affiliated with or endorsed by the SEC. For
+information only; not investment advice.
 
 | Method | Route | Returns |
 | --- | --- | --- |
@@ -2168,8 +2169,8 @@ for f in &page.data {
 ```
 
 - **Coverage.** Filings from 1980-01-02 05:00 UTC, the first acceptance time in SEC's
-  archive. Filings accepted before 2002-04-29 carry SEC's placeholder acceptance time,
-  midnight Eastern. Financial facts from filings dated 2009-04-15 on; the periods
+  archive. Most filings accepted before 2002-04-29 carry SEC's placeholder acceptance
+  time, midnight Eastern. Financial facts from filings dated 2009-04-15 on; the periods
   they report reach further back. HIP-3 filings from 2026-02-16 16:57 UTC, the first
   HIP-3 order book; a `start` before it sets `meta.coverage_from` and `meta.notice`, and
   earlier filings of those companies are on `client.sec.filings`.
@@ -2189,12 +2190,11 @@ for f in &page.data {
   `historical_range_exceeded` (`ErrorCode::HistoricalRangeExceeded`), and its message
   says how to page. On `client.hyperliquid.hip3.filings`, `symbol` without `start` runs
   from the first HIP-3 order book (2026-02-16 16:57 UTC), paged the same way.
-- **Clocks.** `accepted_at` is when EDGAR accepted the filing, to the second (UTC). For
-  filings loaded from SEC's archive (everything accepted before 2026-12-18 22:30 UTC),
-  `observed_at` equals `accepted_at` and does not mark when 0xArchive held it; filings the
-  nightly refresh adds carry the refresh time. For filings the live poll catches,
-  `observed_at` is when 0xArchive first held them. Each time has a Unix-millisecond twin (`*_ms`), and an unknown
-  time is `None`. `primary_document`, `size_bytes`, `url` and the XBRL flags of a filing
+- **Clocks.** `accepted_at` is when EDGAR accepted the filing, to the second (UTC).
+  `observed_at` is when 0xArchive first held the filing; `None` for filings loaded from
+  SEC's archive, where that time was not recorded. Filings the live poll catches, and
+  filings the nightly refresh adds, carry the time they were first held. Each time has a
+  Unix-millisecond twin (`*_ms`), and an unknown time is `None`. `primary_document`, `size_bytes`, `url` and the XBRL flags of a filing
   received in the last day can be `None` until SEC's next nightly archive.
 - **Documents.** `documents()` lists every document of a filing by sequence (1 is the
   filing itself), each with `type`, `filename`, `markup` (`html`, `xml` or `text`),
@@ -2214,11 +2214,12 @@ for f in &page.data {
   and the message names SEC's copy. `text_truncated` is `true` for a document longer
   than 64 MB as filed, whose text stops there.
 - **Text coverage.** Filing text is being loaded from SEC's daily feed archive
-  (1995-09-15 onward); coverage grows daily until complete. The floor is 1992-07-28
-  04:00 UTC: the archive carries some filings back to 1992, and it has no files for
-  1996-04-01 to 1996-09-30. The text of a new filing is usually held within a minute of
+  (1995-09-15 onward); coverage grows daily until complete. The current first date is
+  `available_from` on the `sec_documents` row of `client.capabilities()`: the oldest day
+  loaded without a gap, which moves back as loading continues. The archive has no files
+  for 1996-04-01 to 1996-09-30. New filings are usually readable within a minute of
   acceptance. A filing whose text is not held is an empty list with `meta.notice`, and
-  one accepted before the floor also carries `meta.coverage_from`.
+  one accepted before the current first date also carries `meta.coverage_from`.
 - **Point in time.** `facts.history()` returns one value per period (taxonomy, unit,
   period start and end). With `as_of`, only values from filings accepted by then count,
   the latest per period: until a later filing restates or revises a value, the
@@ -2226,7 +2227,8 @@ for f in &page.data {
   `reports` show whether a period's value changed. `start` and `end` bound the period end (the UTC date counts). Not paged: more
   than 20,000 reports in one call is refused with `ErrorCode::InvalidParameter`; pass
   `unit` or narrow `start` and `end`.
-- **Reactions.** Each HIP-3 market of a filing's company carries `reaction`: the order
+- **Reactions.** Reactions are recorded order book data, for information only and not
+  investment advice. Each HIP-3 market of a filing's company carries `reaction`: the order
   book's mid at acceptance (`at`) and at +5 minutes (`after_5m`), +1 hour (`after_1h`),
   +24 hours (`after_24h`) and the next regular US equity open, 09:30 ET (`next_open`),
   each with `move_pct` from acceptance in percent and the `book_time` of the snapshot
@@ -2242,7 +2244,9 @@ for f in &page.data {
   `ErrorCode::InvalidParameter` with `param` naming it, an inverted window
   `ErrorCode::InvalidTimeRange`, an explicit window longer than the plan's per-request
   range `ErrorCode::HistoricalRangeExceeded`, and a cursor that cannot be read
-  `ErrorCode::InvalidCursor`.
+  `ErrorCode::InvalidCursor`. A malformed accession number (`0001045810-26-000088` is
+  the form), more than one of `cik`, `ticker` and `market`, or a `limit` outside its
+  range is refused before sending with `Error::InvalidParam`.
 - **Plans and credits.** Build, Pro, Scale and Enterprise plans; each call costs 1
   credit, so `document_text()` costs 1 per page it reads. On other plans the API answers
   HTTP 403 `forbidden`, and `Error::plan_required()` returns the plans that include

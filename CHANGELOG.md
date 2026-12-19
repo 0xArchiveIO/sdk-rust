@@ -27,14 +27,17 @@ The text of SEC EDGAR filings, on Build and above. Source: SEC EDGAR.
   `SecDocument::omitted_reason()`, `SecDocumentText::markup_kind()` and
   `SecDocumentText::format_kind()`, which return `None` for a value this
   version does not know.
+- `client.sec.filings.get()`, `documents()`, `document()` and
+  `document_text()` refuse a malformed accession number with
+  `Error::InvalidParam` before sending.
 
 Text is held for HTML, XML and plain-text documents; attachments (images,
 PDFs, spreadsheets, archives), raw XBRL and asset-level data are listed
 without it. Filing text is being loaded from SEC's daily feed archive
-(1995-09-15 onward, with some filings back to 1992 and no files for
-1996-04-01 to 1996-09-30); coverage grows daily until complete. The floor is
-1992-07-28 04:00 UTC. The text of a new filing is usually held within a
-minute of acceptance. Included with the Build, Pro, Scale and Enterprise
+(1995-09-15 onward, with no files for 1996-04-01 to 1996-09-30); coverage
+grows daily until complete, and the current first date is `available_from`
+on the `sec_documents` row of `client.capabilities()`. New filings are
+usually readable within a minute of acceptance. Included with the Build, Pro, Scale and Enterprise
 plans; each call costs 1 credit.
 
 ## [1.22.0] - 2026-12-19
@@ -69,7 +72,7 @@ SEC EDGAR filings and financial facts, on Build and above. Source: SEC EDGAR.
   `SecReactionPoint`, and parameters `SecFilingsParams`, `SecFactsParams`,
   `SecCompaniesParams` and `Hip3FilingsParams`.
 
-Coverage: filings from 1980-01-02 05:00 UTC (filings accepted before
+Coverage: filings from 1980-01-02 05:00 UTC (most filings accepted before
 2002-04-29 carry SEC's placeholder acceptance time, midnight Eastern),
 financial facts from filings dated 2009-04-15, and HIP-3 filings from
 2026-02-16 16:57 UTC, the first HIP-3 order book. Included with the Build, Pro, Scale and

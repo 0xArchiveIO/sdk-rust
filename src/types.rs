@@ -4976,13 +4976,12 @@ pub struct SecFilingCompany {
 /// One SEC EDGAR filing with every filer, from `client.sec.filings`.
 ///
 /// Times are RFC 3339 UTC with a Unix-millisecond twin, `None` where unknown.
-/// `accepted_at` is when EDGAR accepted the filing, to the second. Filings
-/// accepted before 2002-04-29 carry SEC's placeholder acceptance time,
-/// midnight Eastern. For filings loaded from SEC's archive (everything
-/// accepted before 2026-12-18 22:30 UTC), `observed_at` equals
-/// `accepted_at` and does not mark when 0xArchive held it; filings the
-/// nightly refresh adds carry the refresh time. For filings the live poll
-/// catches, `observed_at` is when 0xArchive first held them.
+/// `accepted_at` is when EDGAR accepted the filing, to the second. Most
+/// filings accepted before 2002-04-29 carry SEC's placeholder acceptance
+/// time, midnight Eastern. `observed_at` is when 0xArchive first held the
+/// filing; `None` for filings loaded from SEC's archive, where that time was
+/// not recorded. Filings the live poll catches, and filings the nightly
+/// refresh adds, carry the time they were first held.
 ///
 /// More fields may be added in minor releases, so the struct cannot be
 /// built with a literal outside this crate.
@@ -5007,13 +5006,11 @@ pub struct SecFiling {
     /// The period the filing reports on (`YYYY-MM-DD`), where it has one.
     #[serde(default)]
     pub period_of_report: Option<String>,
-    /// When 0xArchive first held the filing, RFC 3339 UTC, for filings the
-    /// live poll catches. Equal to `accepted_at` for filings loaded from
-    /// SEC's archive, and the refresh time for filings the nightly refresh
-    /// adds.
+    /// When 0xArchive first held the filing, RFC 3339 UTC; `None` for
+    /// filings loaded from SEC's archive, where that time was not recorded.
     #[serde(default)]
     pub observed_at: Option<String>,
-    /// `observed_at` in Unix milliseconds.
+    /// `observed_at` in Unix milliseconds; `None` where `observed_at` is.
     #[serde(default)]
     pub observed_at_ms: Option<i64>,
     /// Every filer, by CIK.
