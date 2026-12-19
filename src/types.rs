@@ -5233,6 +5233,242 @@ pub struct SecCompany {
     pub markets: Vec<SecCompanyMarket>,
 }
 
+/// How a filing's document is written (`markup`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SecDocumentMarkup {
+    /// HTML (`html`).
+    Html,
+    /// XML, such as ownership forms, 13F tables and fund reports (`xml`).
+    Xml,
+    /// Plain text (`text`).
+    Text,
+}
+
+impl SecDocumentMarkup {
+    /// Every value.
+    pub const ALL: [SecDocumentMarkup; 3] = [
+        SecDocumentMarkup::Html,
+        SecDocumentMarkup::Xml,
+        SecDocumentMarkup::Text,
+    ];
+
+    /// The wire value: `html`, `xml` or `text`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            SecDocumentMarkup::Html => "html",
+            SecDocumentMarkup::Xml => "xml",
+            SecDocumentMarkup::Text => "text",
+        }
+    }
+
+    /// The value for a wire value, or `None` for a value this SDK version
+    /// does not know.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|m| m.as_str() == value)
+    }
+}
+
+/// Which form of a document's text to read (`format`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SecDocumentFormat {
+    /// The document with its markup taken out (`text`), the API's default:
+    /// HTML as lines with table cells separated by tabs, XML as
+    /// `path: value` lines, plain text as filed.
+    Text,
+    /// The document as filed (`original`): its HTML, XML or plain text,
+    /// without EDGAR's wrapper lines.
+    Original,
+}
+
+impl SecDocumentFormat {
+    /// Every value.
+    pub const ALL: [SecDocumentFormat; 2] = [SecDocumentFormat::Text, SecDocumentFormat::Original];
+
+    /// The wire value: `text` or `original`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            SecDocumentFormat::Text => "text",
+            SecDocumentFormat::Original => "original",
+        }
+    }
+
+    /// The value for a wire value, or `None` for a value this SDK version
+    /// does not know.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.as_str() == value)
+    }
+}
+
+/// Why a document's text is not held (`text_omitted`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SecTextOmitted {
+    /// An image, PDF, spreadsheet or archive (`attachment`).
+    Attachment,
+    /// Raw XBRL (`xbrl`); the values are on `client.sec.facts`.
+    Xbrl,
+    /// Asset-level data of asset-backed securities, or a script of the
+    /// rendered filing (`data`).
+    Data,
+    /// An empty document (`empty`).
+    Empty,
+}
+
+impl SecTextOmitted {
+    /// Every value.
+    pub const ALL: [SecTextOmitted; 4] = [
+        SecTextOmitted::Attachment,
+        SecTextOmitted::Xbrl,
+        SecTextOmitted::Data,
+        SecTextOmitted::Empty,
+    ];
+
+    /// The wire value: `attachment`, `xbrl`, `data` or `empty`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            SecTextOmitted::Attachment => "attachment",
+            SecTextOmitted::Xbrl => "xbrl",
+            SecTextOmitted::Data => "data",
+            SecTextOmitted::Empty => "empty",
+        }
+    }
+
+    /// The value for a wire value, or `None` for a value this SDK version
+    /// does not know.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|o| o.as_str() == value)
+    }
+}
+
+/// One document of a filing, from `client.sec.filings.documents()`: the
+/// filing itself (`seq` 1), an exhibit or an attachment, with whether its
+/// text is held and SEC's own copy.
+///
+/// More fields may be added in minor releases, so the struct cannot be
+/// built with a literal outside this crate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SecDocument {
+    /// The filing's accession number.
+    pub accession: String,
+    /// The document's sequence number in the filing (1 is the filing
+    /// itself). Pass it to `client.sec.filings.document()`.
+    pub seq: u32,
+    /// The document type as filed, for example `8-K`, `EX-99.1` or
+    /// `GRAPHIC` (`type` on the wire).
+    #[serde(rename = "type")]
+    pub doc_type: String,
+    /// The file name; `None` for an old filing that names no file.
+    #[serde(default)]
+    pub filename: Option<String>,
+    /// The filer's description of the document, where it gives one.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// How the document is written (`html`, `xml` or `text`), when its text
+    /// is held; see [`SecDocument::markup_kind`].
+    #[serde(default)]
+    pub markup: Option<String>,
+    /// Bytes of the document as filed (an attachment's encoded size).
+    #[serde(default)]
+    pub size: u64,
+    /// Whether the document's text is held.
+    #[serde(default)]
+    pub text_available: bool,
+    /// Characters of text (0 when not held).
+    #[serde(default)]
+    pub text_length: u64,
+    /// Characters of the document as filed (0 when not held).
+    #[serde(default)]
+    pub original_length: u64,
+    /// The document was longer than 64 MB as filed and its text stops there.
+    #[serde(default)]
+    pub text_truncated: bool,
+    /// Why the text is not held (`attachment`, `xbrl`, `data` or `empty`);
+    /// `None` when it is. See [`SecDocument::omitted_reason`].
+    #[serde(default)]
+    pub text_omitted: Option<String>,
+    /// SEC's copy of the document (the full submission for an old filing
+    /// that names no file).
+    pub url: String,
+}
+
+impl SecDocument {
+    /// `markup` as a [`SecDocumentMarkup`], or `None` when the text is not
+    /// held or the value is one this SDK version does not know.
+    pub fn markup_kind(&self) -> Option<SecDocumentMarkup> {
+        self.markup
+            .as_deref()
+            .and_then(SecDocumentMarkup::from_wire)
+    }
+
+    /// `text_omitted` as a [`SecTextOmitted`], or `None` when the text is
+    /// held or the value is one this SDK version does not know.
+    pub fn omitted_reason(&self) -> Option<SecTextOmitted> {
+        self.text_omitted
+            .as_deref()
+            .and_then(SecTextOmitted::from_wire)
+    }
+}
+
+/// One page of a document's text, from `client.sec.filings.document()`, or
+/// the whole of it from `client.sec.filings.document_text()`.
+///
+/// `text` holds `length` characters starting `offset` characters into the
+/// text; `text_length` is the length of the whole text in the `format`
+/// read. More fields may be added in minor releases, so the struct cannot be
+/// built with a literal outside this crate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SecDocumentText {
+    /// The filing's accession number.
+    pub accession: String,
+    /// The document's sequence number in the filing.
+    pub seq: u32,
+    /// The document type as filed (`type` on the wire).
+    #[serde(rename = "type")]
+    pub doc_type: String,
+    /// The file name; `None` for an old filing that names no file.
+    #[serde(default)]
+    pub filename: Option<String>,
+    /// The filer's description of the document, where it gives one.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// How the document is written: `html`, `xml` or `text`.
+    pub markup: String,
+    /// The form read: `text` (markup taken out) or `original` (as filed).
+    pub format: String,
+    /// This page of the text.
+    pub text: String,
+    /// Characters of the text before this page.
+    #[serde(default)]
+    pub offset: u64,
+    /// Characters in this page.
+    #[serde(default)]
+    pub length: u64,
+    /// Characters in the whole text, or in the whole document as filed with
+    /// `format` `original`.
+    #[serde(default)]
+    pub text_length: u64,
+    /// The document was longer than 64 MB as filed and its text stops there.
+    #[serde(default)]
+    pub text_truncated: bool,
+    /// SEC's copy of the document.
+    pub url: String,
+}
+
+impl SecDocumentText {
+    /// `markup` as a [`SecDocumentMarkup`], or `None` for a value this SDK
+    /// version does not know.
+    pub fn markup_kind(&self) -> Option<SecDocumentMarkup> {
+        SecDocumentMarkup::from_wire(&self.markup)
+    }
+
+    /// `format` as a [`SecDocumentFormat`], or `None` for a value this SDK
+    /// version does not know.
+    pub fn format_kind(&self) -> Option<SecDocumentFormat> {
+        SecDocumentFormat::from_wire(&self.format)
+    }
+}
+
 #[cfg(test)]
 mod lighter_live_payload_tests {
     use super::LighterLiveData;

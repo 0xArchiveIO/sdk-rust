@@ -22,7 +22,7 @@ Build async Rust services on Hyperliquid and Lighter market data: typed response
 - **Live, replay and mempool.** Behind the `websocket` feature: live channels, historical replay, and pending Hyperliquid transactions on Pro and above.
 - **Webhooks.** Size a rule before you create it, manage endpoints and subscriptions, and verify every delivery.
 - **Sports odds across venues.** Moneyline, spread and total prices for each game, matched across venues into one event, now, at any instant or every recorded change over a window. See [Sports Odds](#sports-odds).
-- **SEC EDGAR filings, point in time.** SEC EDGAR filings from 1980, each with its acceptance time to the second, each company's reported financial values as known at any past time, and what the HIP-3 perp did after each filing. Build and above. See [SEC EDGAR Filings and Financial Facts](#sec-edgar-filings-and-financial-facts).
+- **SEC EDGAR filings, point in time.** SEC EDGAR filings from 1980, each with its acceptance time to the second, the text of their documents, each company's reported financial values as known at any past time, and what the HIP-3 perp did after each filing. Build and above. See [SEC EDGAR Filings and Financial Facts](#sec-edgar-filings-and-financial-facts).
 - **Trade intent, USDC flows, moving-average breadth, positioning and momentum.** On Build and above: why each market traded, every USDC flow into and out of HyperCore, the share of perps above their n-day average, a cross-section of every perp's open interest, flow and liquidations, and the momentum factor's scores and returns.
 
 ## Installation
@@ -35,7 +35,7 @@ Or add directly to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-oxarchive = "1.22"
+oxarchive = "1.23"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 chrono = "0.4" # the examples below use it for time windows
 ```
@@ -43,7 +43,7 @@ chrono = "0.4" # the examples below use it for time windows
 For WebSocket support (real-time streaming and replay):
 
 ```toml
-oxarchive = { version = "1.22", features = ["websocket"] }
+oxarchive = { version = "1.23", features = ["websocket"] }
 ```
 
 ## Quick Start
@@ -142,7 +142,7 @@ them.
 | Lighter (Robinhood Chain) | Candles from 2026-06-26 20:10; trades and liquidations from 2026-06-26 20:10:26 (venue launch); order book, OI, funding, and price history from 2026-08-22 18:43 | Second Lighter deployment, quoted in USDG, with perps (`BTC`) and spot pairs (`AAPL-USDG`); list them with `client.rh_lighter.instruments.list()`. No L3. |
 | Build-and-above datasets | Trade intent hourly from 2025-05-25 15:00 (HIP-3 from 2025-10-13 12:00), minute intervals from 2026-07-14, second intervals for the last 3 days; USDC flows from 2025-09-27 09:33; moving-average breadth per length (see [below](#trade-intent-usdc-flows-moving-average-breadth-and-positioning)); positioning for the current window only; the momentum factor from 2025-05-24 01:00 | Build, Pro, Scale and Enterprise plans. Hyperliquid core and HIP-3; USDC flows and the momentum factor on Hyperliquid core only. |
 | Sports odds | Each venue's first served instant is `available_from` on `client.sports.venues.list()`, and `client.sports.coverage.get()` lists its coverage gaps | Main game lines (moneyline, spread and total), matched across venues into canonical events. Every plan includes them. See [Sports Odds](#sports-odds). |
-| SEC EDGAR | Filings from 1980-01-02 05:00 (filings accepted before 2002-04-29 carry SEC's placeholder acceptance time, midnight Eastern); financial facts from filings dated 2009-04-15; HIP-3 filings with the perp's reaction from 2026-02-16 16:57 | Build, Pro, Scale and Enterprise plans. Source: SEC EDGAR. See [SEC EDGAR Filings and Financial Facts](#sec-edgar-filings-and-financial-facts). |
+| SEC EDGAR | Filings from 1980-01-02 05:00 (filings accepted before 2002-04-29 carry SEC's placeholder acceptance time, midnight Eastern); document text from 1992-07-28 04:00 (loaded from SEC's daily feed archive, 1995-09-15 onward, with some filings back to 1992 and none for 1996-04-01 to 1996-09-30; coverage grows daily until complete); financial facts from filings dated 2009-04-15; HIP-3 filings with the perp's reaction from 2026-02-16 16:57 | Build, Pro, Scale and Enterprise plans. Source: SEC EDGAR. See [SEC EDGAR Filings and Financial Facts](#sec-edgar-filings-and-financial-facts). |
 | Account positions | Hyperliquid core change log from 2025-05-25, HIP-3 from 2025-10-13, hourly snapshots from 2026-06-07, live every 5 minutes; wallet funding payments from 2025-09-27 10:00 (HIP-3 from 2025-10-13 13:00). Lighter mainnet from 2025-01-17, Robinhood Chain from 2026-06-26, hourly, live every 2 minutes | Perp positions per wallet or account, as of any time in coverage. See [Account Positions](#account-positions). |
 
 ## Free Plan
@@ -2071,21 +2071,26 @@ while let Some(page) = pages.next_page().await? {
 
 ### SEC EDGAR Filings and Financial Facts
 
-SEC EDGAR filings from 1980, each with its acceptance time to the second, each
-company's reported XBRL values as known at any past time, and, for companies with a
-HIP-3 market, what the perp did after each filing. Source: SEC EDGAR. 0xArchive is not
-affiliated with or endorsed by the SEC.
+SEC EDGAR filings from 1980, each with its acceptance time to the second, the text of
+each filing's documents, each company's reported XBRL values as known at any past
+time, and, for companies with a HIP-3 market, what the perp did after each filing.
+Source: SEC EDGAR. 0xArchive is not affiliated with or endorsed by the SEC.
 
 | Method | Route | Returns |
 | --- | --- | --- |
 | `client.sec.filings.list()` / `.iterate()` | `GET /v1/sec/filings` | Filings newest first by acceptance time, cursor paged (up to 200 per page, default 50) |
 | `client.sec.filings.get(accession)` | `GET /v1/sec/filings/{accession}` | One filing with every filer |
+| `client.sec.filings.documents(accession)` | `GET /v1/sec/filings/{accession}/documents` | Every document of the filing by sequence, with whether its text is held and SEC's copy |
+| `client.sec.filings.document(accession, seq, params)` / `.document_text()` | `GET /v1/sec/filings/{accession}/documents/{seq}` | A document's text (markup taken out) or the document as filed, up to 1,000,000 characters per call, cursor paged |
 | `client.sec.facts.history()` | `GET /v1/sec/facts` | One value per period of one XBRL concept, as known at `as_of` |
 | `client.sec.companies.list()` | `GET /v1/sec/companies` | Companies by CIK, ticker or name, with their Hyperliquid markets (up to 100, default 20) |
 | `client.hyperliquid.hip3.filings.list()` / `.iterate()` | `GET /v1/hyperliquid/hip3/filings` | Filings of companies with a HIP-3 market, each market with the perp's reaction |
 
 ```rust
-use oxarchive::{Hip3FilingsParams, SecCompaniesParams, SecFactsParams, SecFilingsParams};
+use oxarchive::{
+    Hip3FilingsParams, SecCompaniesParams, SecDocumentFormat, SecDocumentParams, SecFactsParams,
+    SecFilingsParams,
+};
 
 // Find a company and its markets
 let companies = client.sec.companies.list(SecCompaniesParams {
@@ -2112,6 +2117,20 @@ while let Some(page) = pages.next_page().await? {
 // One filing
 let filing = client.sec.filings.get("0001045810-26-000088").await?;
 println!("{:?} {:?}", filing.items.iter().map(|i| &i.code).collect::<Vec<_>>(), filing.url);
+
+// The documents of the filing, and the press release's text
+let docs = client.sec.filings.documents("0001045810-26-000088").await?;
+for d in &docs.data {
+    println!("{} {} {:?} held={} chars={} {:?}", d.seq, d.doc_type, d.filename, d.text_available, d.text_length, d.text_omitted);
+}
+let release = client.sec.filings.document_text("0001045810-26-000088", 2, SecDocumentParams::default()).await?;
+println!("{} of {} characters, starting {:?}", release.length, release.text_length, release.text.lines().next());
+let page = client.sec.filings.document("0001045810-26-000088", 2, SecDocumentParams {
+    format: Some(SecDocumentFormat::Original),
+    limit: Some(10_000),
+    ..Default::default()
+}).await?;
+println!("{} characters of the HTML as filed, more: {}", page.data.length, page.has_more);
 
 // Net income as it was known before a later filing revised it
 let known_then = client.sec.facts.history(SecFactsParams {
@@ -2177,6 +2196,29 @@ for f in &page.data {
   `observed_at` is when 0xArchive first held them. Each time has a Unix-millisecond twin (`*_ms`), and an unknown
   time is `None`. `primary_document`, `size_bytes`, `url` and the XBRL flags of a filing
   received in the last day can be `None` until SEC's next nightly archive.
+- **Documents.** `documents()` lists every document of a filing by sequence (1 is the
+  filing itself), each with `type`, `filename`, `markup` (`html`, `xml` or `text`),
+  `size` in bytes, `text_length` and `original_length` in characters, and `url`, SEC's
+  own copy. Text is held for HTML, XML and plain-text documents; attachments (images,
+  PDFs, spreadsheets, archives), raw XBRL (the values are on `client.sec.facts`) and
+  asset-level data are listed with `text_available` `false` and `text_omitted` saying
+  why (`SecDocument::omitted_reason()`). A filing whose text is not held yet is an empty
+  list with `meta.notice`. Not paged.
+- **Document text.** `document()` returns up to `limit` characters (1,000 to 1,000,000,
+  default 1,000,000) of the text with its markup taken out (`SecDocumentFormat::Text`,
+  the default: HTML as lines with table cells separated by tabs, XML as `path: value`
+  lines, plain text as filed) or of the document as filed (`SecDocumentFormat::Original`).
+  `offset`, `length` and `text_length` place the page; pass `next_cursor` back as
+  `cursor` with the same `format` for the rest, or call `document_text()`, which follows
+  every page and joins them. A document whose text is not held is `ErrorCode::NotFound`,
+  and the message names SEC's copy. `text_truncated` is `true` for a document longer
+  than 64 MB as filed, whose text stops there.
+- **Text coverage.** Filing text is being loaded from SEC's daily feed archive
+  (1995-09-15 onward); coverage grows daily until complete. The floor is 1992-07-28
+  04:00 UTC: the archive carries some filings back to 1992, and it has no files for
+  1996-04-01 to 1996-09-30. The text of a new filing is usually held within a minute of
+  acceptance. A filing whose text is not held is an empty list with `meta.notice`, and
+  one accepted before the floor also carries `meta.coverage_from`.
 - **Point in time.** `facts.history()` returns one value per period (taxonomy, unit,
   period start and end). With `as_of`, only values from filings accepted by then count,
   the latest per period: until a later filing restates or revises a value, the
@@ -2202,8 +2244,9 @@ for f in &page.data {
   range `ErrorCode::HistoricalRangeExceeded`, and a cursor that cannot be read
   `ErrorCode::InvalidCursor`.
 - **Plans and credits.** Build, Pro, Scale and Enterprise plans; each call costs 1
-  credit. On other plans the API answers HTTP 403 `forbidden`, and
-  `Error::plan_required()` returns the plans that include `sec_filings` or `sec_facts`.
+  credit, so `document_text()` costs 1 per page it reads. On other plans the API answers
+  HTTP 403 `forbidden`, and `Error::plan_required()` returns the plans that include
+  `sec_filings`, `sec_documents` or `sec_facts`.
 - **Webhooks.** Where `client.webhooks.event_types()` lists `sec.filing`, a new filing is
   delivered when 0xArchive holds it, usually within a minute of acceptance; a filing the
   live poll misses is added by the nightly refresh, and the webhook delivers it then.

@@ -72,5 +72,6 @@ pub use sports::{
 };
 pub use sec::{
     Hip3FilingsParams, Hip3FilingsResource, SecCompaniesParams, SecCompaniesResource,
-    SecFactsParams, SecFactsResource, SecFilingsParams, SecFilingsResource, SecResource,
+    SecDocumentParams, SecFactsParams, SecFactsResource, SecFilingsParams, SecFilingsResource,
+    SecResource,
 };

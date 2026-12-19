@@ -3,6 +3,40 @@
 All notable changes to the `oxarchive` Rust SDK are tracked in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.23.0] - 2026-12-19
+
+The text of SEC EDGAR filings, on Build and above. Source: SEC EDGAR.
+
+### Added
+- `client.sec.filings.documents(accession)`: every document of a filing by
+  sequence (`GET /v1/sec/filings/{accession}/documents`), each with its
+  type, file name, markup, size, its length in characters, whether its text
+  is held (`text_available`, and `text_omitted` saying why not) and SEC's own
+  copy (`url`). A filing whose text is not held yet is an empty list with
+  `meta.notice`.
+- `client.sec.filings.document(accession, seq, params)`: one page of a
+  document's text (`GET /v1/sec/filings/{accession}/documents/{seq}`), with
+  the markup taken out (`SecDocumentFormat::Text`, the default) or as filed
+  (`SecDocumentFormat::Original`), up to 1,000,000 characters per call,
+  cursor paged.
+- `client.sec.filings.document_text(accession, seq, params)`: the whole text,
+  following `next_cursor` and joining the pages. Each page is one call.
+- Types `SecDocument` and `SecDocumentText`, the parameters
+  `SecDocumentParams`, and `SecDocumentMarkup`, `SecDocumentFormat` and
+  `SecTextOmitted` with `SecDocument::markup_kind()`,
+  `SecDocument::omitted_reason()`, `SecDocumentText::markup_kind()` and
+  `SecDocumentText::format_kind()`, which return `None` for a value this
+  version does not know.
+
+Text is held for HTML, XML and plain-text documents; attachments (images,
+PDFs, spreadsheets, archives), raw XBRL and asset-level data are listed
+without it. Filing text is being loaded from SEC's daily feed archive
+(1995-09-15 onward, with some filings back to 1992 and no files for
+1996-04-01 to 1996-09-30); coverage grows daily until complete. The floor is
+1992-07-28 04:00 UTC. The text of a new filing is usually held within a
+minute of acceptance. Included with the Build, Pro, Scale and Enterprise
+plans; each call costs 1 credit.
+
 ## [1.22.0] - 2026-12-19
 
 SEC EDGAR filings and financial facts, on Build and above. Source: SEC EDGAR.
