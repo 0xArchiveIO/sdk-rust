@@ -2190,12 +2190,11 @@ for f in &page.data {
   `historical_range_exceeded` (`ErrorCode::HistoricalRangeExceeded`), and its message
   says how to page. On `client.hyperliquid.hip3.filings`, `symbol` without `start` runs
   from the first HIP-3 order book (2026-02-16 16:57 UTC), paged the same way.
-- **Clocks.** `accepted_at` is when EDGAR accepted the filing, to the second (UTC). For
-  filings loaded from SEC's archive (everything accepted before 2026-12-18 22:30 UTC),
-  `observed_at` equals `accepted_at` and does not mark when 0xArchive held it; filings the
-  nightly refresh adds carry the refresh time. For filings the live poll catches,
-  `observed_at` is when 0xArchive first held them. Each time has a Unix-millisecond twin (`*_ms`), and an unknown
-  time is `None`. `primary_document`, `size_bytes`, `url` and the XBRL flags of a filing
+- **Clocks.** `accepted_at` is when EDGAR accepted the filing, to the second (UTC).
+  `observed_at` is when 0xArchive first held the filing; `None` for filings loaded from
+  SEC's archive, where that time was not recorded. Filings the live poll catches, and
+  filings the nightly refresh adds, carry the time they were first held. Each time has a
+  Unix-millisecond twin (`*_ms`), and an unknown time is `None`. `primary_document`, `size_bytes`, `url` and the XBRL flags of a filing
   received in the last day can be `None` until SEC's next nightly archive.
 - **Documents.** `documents()` lists every document of a filing by sequence (1 is the
   filing itself), each with `type`, `filename`, `markup` (`html`, `xml` or `text`),

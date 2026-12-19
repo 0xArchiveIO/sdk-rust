@@ -101,7 +101,7 @@ async fn requests(server: &MockServer) -> Vec<(String, BTreeMap<String, String>)
 // ---------------------------------------------------------------------------
 
 /// NVIDIA's Q3 FY2027 results 8-K, as loaded from SEC's archive
-/// (`observed_at` equals `accepted_at`).
+/// (`observed_at` null: the time 0xArchive first held it was not recorded).
 fn nvda_8k() -> Value {
     json!({
         "accession": NVDA_8K,
@@ -114,8 +114,8 @@ fn nvda_8k() -> Value {
         "accepted_at_ms": ACCEPTED_MS,
         "filed_date": "2026-11-17",
         "period_of_report": "2026-11-17",
-        "observed_at": "2026-11-17T21:20:51.000Z",
-        "observed_at_ms": ACCEPTED_MS,
+        "observed_at": null,
+        "observed_at_ms": null,
         "companies": [{"cik": 1045810, "name": "NVIDIA CORP"}],
         "primary_document": "nvda-20261117.htm",
         "size_bytes": 1062246,
@@ -280,7 +280,8 @@ async fn filings_send_the_filters_and_read_every_field() {
     );
     assert_eq!(f.accepted_at.as_deref(), Some("2026-11-17T21:20:51.000Z"));
     assert_eq!(f.accepted_at_ms, Some(ACCEPTED_MS));
-    assert_eq!(f.observed_at_ms, f.accepted_at_ms);
+    assert_eq!(f.observed_at, None);
+    assert_eq!(f.observed_at_ms, None);
     assert_eq!(f.filed_date, "2026-11-17");
     assert_eq!(f.period_of_report.as_deref(), Some("2026-11-17"));
     assert_eq!(f.companies[0].cik, 1_045_810);
@@ -379,8 +380,8 @@ fn nvda_10q_2016() -> Value {
         "accepted_at_ms": 1_479_850_173_000_i64,
         "filed_date": "2016-11-22",
         "period_of_report": "2016-10-30",
-        "observed_at": "2016-11-22T21:29:33.000Z",
-        "observed_at_ms": 1_479_850_173_000_i64,
+        "observed_at": null,
+        "observed_at_ms": null,
         "companies": [{"cik": 1045810, "name": "NVIDIA CORP"}],
         "primary_document": "nvda2017q310q.htm",
         "size_bytes": 8076804,
@@ -603,6 +604,8 @@ async fn one_filing_is_read_by_accession() {
     let f = c.sec.filings.get(&format!(" {NVDA_8K} ")).await.unwrap();
     assert_eq!(f.accession, NVDA_8K);
     assert_eq!(f.items[1].code, "9.01");
+    assert_eq!(f.observed_at, None);
+    assert_eq!(f.observed_at_ms, None);
 
     let err = c.sec.filings.get("0001045810-26-999999").await.unwrap_err();
     assert_eq!(err.status(), Some(404));
@@ -997,6 +1000,8 @@ async fn hip3_filings_carry_each_markets_reaction() {
 
     let f = &page.data[0];
     assert_eq!(f.filing.accession, NVDA_8K);
+    assert_eq!(f.filing.observed_at, None);
+    assert_eq!(f.filing.observed_at_ms, None);
     assert_eq!(f.filing.items[0].code, "2.02");
     let m = &f.markets[0];
     assert_eq!(m.symbol, "xyz:NVDA");

@@ -379,11 +379,9 @@ fn pin_end(end: &mut Option<Timestamp>, cursor: &Option<String>) {
 /// `client.sec.filings`.
 ///
 /// One item per filing with every filer, newest first by acceptance time
-/// (to the second, UTC). For filings loaded from SEC's archive (everything
-/// accepted before 2026-12-18 22:30 UTC), `observed_at` equals
-/// `accepted_at` and does not mark when 0xArchive held it; filings the
-/// nightly refresh adds carry the refresh time. For filings the live poll
-/// catches, it is when 0xArchive first held them.
+/// (to the second, UTC). `observed_at` is when 0xArchive first held the
+/// filing; `None` for filings loaded from SEC's archive, where that time was
+/// not recorded.
 #[derive(Debug, Clone)]
 pub struct SecFilingsResource {
     http: HttpClient,
