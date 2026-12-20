@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4.4.0
+      - run: cargo test --all-features --all-targets
+      - run: cargo test --all-features --doc
       - name: Plant untracked files that must not be packaged
         run: |
           mkdir -p .scratch/probe && echo stray > .scratch/probe/stray.rs
