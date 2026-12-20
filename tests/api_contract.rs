@@ -52,6 +52,25 @@ fn trade(side: &str) -> Value {
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
+async fn user_agent_override_replaces_all_metadata() {
+    let server = MockServer::start().await;
+    Mock::given(header("user-agent", "mine/2"))
+        .respond_with(ok(json!([]), json!({"request_id": "r"})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    OxArchive::builder("test-key")
+        .base_url(server.uri())
+        .integration("sdk")
+        .user_agent("mine/2")
+        .build()
+        .unwrap()
+        .capabilities()
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn every_request_sends_the_api_version() {
     assert_eq!(API_VERSION, "2026-10-01");
     let server = MockServer::start().await;

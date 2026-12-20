@@ -1119,6 +1119,7 @@ mod hip4_tests {
             base_url: "https://example.test".into(),
             api_key: "test-key".into(),
             timeout: crate::http::Duration::from_secs(5),
+            user_agent: "test".into(),
         })
         .unwrap();
         Hip4::new(http)

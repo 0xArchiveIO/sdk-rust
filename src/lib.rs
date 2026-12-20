@@ -332,6 +332,7 @@ pub mod l4_reconstructor;
 pub mod orderbook_reconstructor;
 pub mod resources;
 pub mod types;
+mod user_agent;
 pub mod webhook_signature;
 pub mod ws;
 
