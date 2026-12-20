@@ -27,6 +27,7 @@ pub(crate) struct HttpConfig {
     pub base_url: String,
     pub api_key: String,
     pub timeout: Duration,
+    pub user_agent: String,
 }
 
 /// Redacts the API key so `{:?}` of a client never prints it.
@@ -60,6 +61,9 @@ impl HttpClient {
         })?;
         api_key.set_sensitive(true);
         headers.insert("X-API-Key", api_key);
+        let user_agent = HeaderValue::from_str(&config.user_agent)
+            .map_err(|_| Error::InvalidParam("User-Agent contains invalid characters".into()))?;
+        headers.insert(reqwest::header::USER_AGENT, user_agent);
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
         headers.insert(
             reqwest::header::HeaderName::from_static("0xarchive-version"),
@@ -344,6 +348,7 @@ mod tests {
             base_url: "https://api.example.test".into(),
             api_key: key.into(),
             timeout: Duration::from_secs(5),
+            user_agent: "test".into(),
         };
         assert!(!format!("{config:?}").contains(key));
         let http = HttpClient::new(config).unwrap();

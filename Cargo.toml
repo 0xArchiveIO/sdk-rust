@@ -17,6 +17,7 @@ readme = "README.md"
 # source file must be added here; the package-contents workflow fails when a
 # tracked source file is missing from the crate.
 include = [
+    "/build.rs",
     "/src/client.rs",
     "/src/error.rs",
     "/src/exchanges.rs",
@@ -54,6 +55,7 @@ include = [
     "/src/resources/web3.rs",
     "/src/resources/webhooks.rs",
     "/src/types.rs",
+    "/src/user_agent.rs",
     "/src/webhook_signature.rs",
     "/src/ws/client.rs",
     "/src/ws/mod.rs",

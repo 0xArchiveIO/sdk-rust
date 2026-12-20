@@ -189,6 +189,16 @@ describe: the standard `{success, data, meta}` envelope on every route,
 RFC 3339 UTC times with an integer `*_ms` field alongside, and the stable
 error codes in [Error Handling](#error-handling).
 
+## Request identification
+
+REST requests send a `User-Agent` with the SDK version, runtime, OS and architecture.
+When a coding agent is detected, the header includes its name, not the marker value.
+Set `DO_NOT_TRACK=1` or `OXARCHIVE_NO_AGENT_DETECT=1` to omit the agent.
+
+Use `OxArchive::builder(key).integration("langchain")` or `OXARCHIVE_INTEGRATION` to label an integration.
+The option takes precedence. Tags keep up to 40 lowercase ASCII letters, digits, dots,
+hyphens or underscores. Use a public name, not a secret. Set `.user_agent("my-client/1")` to replace the entire header.
+
 ## Pagination
 
 Paged methods return a `CursorResponse` (the same type as `MetaResponse`):

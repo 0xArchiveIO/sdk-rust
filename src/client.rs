@@ -89,6 +89,8 @@ pub struct ClientBuilder {
     api_key: String,
     base_url: String,
     timeout: Duration,
+    integration: Option<String>,
+    user_agent: Option<String>,
 }
 
 impl ClientBuilder {
@@ -98,6 +100,8 @@ impl ClientBuilder {
             api_key: api_key.into(),
             base_url: DEFAULT_BASE_URL.to_string(),
             timeout: Duration::from_secs(DEFAULT_TIMEOUT_SECS),
+            integration: None,
+            user_agent: None,
         }
     }
 
@@ -113,12 +117,27 @@ impl ClientBuilder {
         self
     }
 
+    /// Set a REST integration tag instead of reading `OXARCHIVE_INTEGRATION`.
+    pub fn integration(mut self, tag: impl Into<String>) -> Self {
+        self.integration = Some(tag.into());
+        self
+    }
+
+    /// Replace the entire generated REST User-Agent.
+    pub fn user_agent(mut self, value: impl Into<String>) -> Self {
+        self.user_agent = Some(value.into());
+        self
+    }
+
     /// Build the client.
     pub fn build(self) -> error::Result<OxArchive> {
         let http = HttpClient::new(HttpConfig {
             base_url: self.base_url,
             api_key: self.api_key,
             timeout: self.timeout,
+            user_agent: self.user_agent.unwrap_or_else(|| {
+                crate::user_agent::build(self.integration, |key| std::env::var(key).ok())
+            }),
         })?;
 
         Ok(OxArchive {
