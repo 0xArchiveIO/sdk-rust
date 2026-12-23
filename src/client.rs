@@ -238,11 +238,14 @@ impl OxArchive {
     /// # }
     /// ```
     pub fn from_env() -> error::Result<Self> {
-        let key = std::env::var(API_KEY_ENV).map_err(|_| {
-            Error::InvalidParam(format!(
-                "{} environment variable is not set",
-                API_KEY_ENV
-            ))
+        let key = std::env::var(API_KEY_ENV).map_err(|e| {
+            Error::InvalidParam(match e {
+                std::env::VarError::NotPresent => {
+                    let how = format!("Set the {API_KEY_ENV} environment variable. ");
+                    error::missing_key_message(None, None, &how)
+                }
+                std::env::VarError::NotUnicode(_) => format!("{API_KEY_ENV} is not valid Unicode"),
+            })
         })?;
         ClientBuilder::new(key).build()
     }

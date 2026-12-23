@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 pub(crate) use std::time::Duration;
 
-use crate::error::{Error, ErrorCode, ErrorDetails, PlanRequired, RetryQuery};
+use crate::error::{missing_key_message, Error, ErrorCode, ErrorDetails, PlanRequired, RetryQuery};
 use crate::types::{ApiEnvelope, MetaEnvelope, MetaResponse, ResponseMeta};
 
 /// The API version this SDK is built for, sent on every request as the
@@ -54,7 +54,7 @@ pub struct HttpClient {
 impl HttpClient {
     pub(crate) fn new(config: HttpConfig) -> crate::error::Result<Self> {
         if config.api_key.is_empty() {
-            return Err(Error::InvalidParam("API key must not be empty".into()));
+            return Err(Error::InvalidParam(missing_key_message(None, None, "")));
         }
 
         let mut headers = HeaderMap::new();
@@ -310,11 +310,18 @@ pub(crate) fn parse_error(code: u16, body: &str) -> Error {
     }
 
     let parsed: ErrBody = serde_json::from_str(body).unwrap_or_default();
+    let details = error_details(body);
 
-    let message = parsed
+    let mut message = parsed
         .error
         .or(parsed.message)
         .unwrap_or_else(|| format!("Request failed with status {code}"));
+
+    if let (401, Some(details)) = (code, &details) {
+        if details.reason.as_deref() == Some("missing_credentials") {
+            message = missing_key_message(details.signup_url.as_deref(), details.docs_url.as_deref(), "");
+        }
+    }
 
     let plan = match (code, &parsed.error_code, parsed.required_plans) {
         (403, Some(ErrorCode::Forbidden), Some(required_plans)) => Some(Box::new(PlanRequired {
@@ -333,7 +340,7 @@ pub(crate) fn parse_error(code: u16, body: &str) -> Error {
         param: parsed.param,
         valid_values: parsed.valid_values.map(Box::new),
         plan,
-        details: error_details(body).map(Box::new),
+        details: details.map(Box::new),
     }
 }
 
@@ -342,6 +349,7 @@ pub(crate) fn parse_error(code: u16, body: &str) -> Error {
 fn error_details(body: &str) -> Option<ErrorDetails> {
     let body: HashMap<String, &RawValue> = serde_json::from_str(body).ok()?;
     let text = |key: &str| serde_json::from_str::<String>(body.get(key)?.get()).ok();
+    let filled = |key: &str| text(key).filter(|value| !value.is_empty());
     let int = |key: &str| serde_json::from_str::<i64>(body.get(key)?.get()).ok();
     let details = ErrorDetails {
         merged_into: text("merged_into"),
@@ -352,6 +360,9 @@ fn error_details(body: &str) -> Option<ErrorDetails> {
         retry_query: body.get("retry_query").and_then(|v| retry_query(v.get())),
         hint: text("hint"),
         data_catalog_url: text("data_catalog_url"),
+        reason: filled("reason"),
+        signup_url: filled("signup_url"),
+        docs_url: filled("docs_url"),
     };
     (details != ErrorDetails::default()).then_some(details)
 }
@@ -394,6 +405,46 @@ mod tests {
         let shown = format!("{client:?}");
         assert!(!shown.contains(key));
         assert!(shown.contains("<redacted>"));
+    }
+
+    #[test]
+    fn missing_credentials() {
+        let body = r#"{
+  "success": false,
+  "code": 401,
+  "error_code": "unauthorized",
+  "error": "Missing authentication credentials. Provide X-API-Key header or Bearer token. Use your existing key, or sign up free without a card. Free includes most datasets and up to 30 days of history. Today and live streams are included for the first 30 account days; after that they require Build or higher.",
+  "reason": "missing_credentials",
+  "signup_url": "https://0xarchive.io/signup",
+  "docs_url": "https://docs.0xarchive.io/authentication",
+  "request_id": "c4fcb5bf-329c-4dd0-acd4-8276c2e641b6"
+}"#;
+        let err = parse_error(401, body);
+        assert_eq!(err.error_code(), Some(&ErrorCode::Unauthorized));
+        assert_eq!(err.details().unwrap().reason.as_deref(), Some("missing_credentials"));
+        assert_eq!(err.details().unwrap().signup_url.as_deref(), Some("https://0xarchive.io/signup"));
+        assert_eq!(err.details().unwrap().docs_url.as_deref(), Some("https://docs.0xarchive.io/authentication"));
+        assert_eq!(err.request_id(), Some("c4fcb5bf-329c-4dd0-acd4-8276c2e641b6"));
+        let message = "No API key provided. Use your existing key or get a free key without a card at https://0xarchive.io/signup. Docs: https://docs.0xarchive.io/authentication";
+        assert!(err.to_string().starts_with(message));
+        assert!(matches!(
+            crate::OxArchive::new(""),
+            Err(Error::InvalidParam(text)) if text == message
+        ));
+        let other = parse_error(401, &body.replace("0xarchive.io", "example.test"));
+        assert!(other.to_string().contains("https://example.test/signup"));
+        assert_eq!(other.details().unwrap().docs_url.as_deref(), Some("https://docs.example.test/authentication"));
+        let bad = parse_error(401, r#"{"error":"Invalid key","error_code":"unauthorized"}"#);
+        assert_eq!(bad.details(), None);
+        let blank = parse_error(401, r#"{"error":"Invalid key","error_code":"unauthorized","reason":""}"#);
+        assert_eq!(blank.details(), None);
+        assert_eq!(
+            missing_key_message(None, None, "Set X. "),
+            message.replace("Use your", "Set X. Use your")
+        );
+        assert!(bad.to_string().starts_with("Invalid key"));
+        let odd = parse_error(401, r#"{"error":"No key","error_code":"unauthorized","reason":"missing_credentials","signup_url":"","docs_url":7}"#);
+        assert!(odd.to_string().starts_with(message));
     }
 
     #[test]
@@ -454,6 +505,7 @@ mod tests {
         let err = parse_error(403, today);
         assert!(err.plan_required().is_some());
         let details = ErrorDetails {
+            reason: Some("today_needs_build".into()),
             minimum_plan: Some("build".into()),
             latest_end_ms: Some(1_797_983_999_999),
             retry_query: Some(RetryQuery {
