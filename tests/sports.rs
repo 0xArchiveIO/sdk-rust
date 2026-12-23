@@ -991,8 +991,9 @@ async fn a_merged_event_names_the_event_it_was_merged_into() {
         assert_eq!(err.merged_into(), Some(MERGED_INTO));
     }
     match &errs[0] {
-        Error::Api { merged_into, .. } => {
-            assert_eq!(merged_into.as_deref().map(String::as_str), Some(MERGED_INTO));
+        Error::Api { details, .. } => {
+            let details = details.as_deref().expect("details");
+            assert_eq!(details.merged_into.as_deref(), Some(MERGED_INTO));
         }
         other => panic!("expected an API error, got {other:?}"),
     }

@@ -6,7 +6,7 @@ use serde::Deserialize;
 use std::sync::Arc;
 pub(crate) use std::time::Duration;
 
-use crate::error::{Error, ErrorCode, PlanRequired};
+use crate::error::{Error, ErrorCode, ErrorDetails, PlanRequired, RetryQuery};
 use crate::types::{ApiEnvelope, MetaEnvelope, MetaResponse, ResponseMeta};
 
 /// The API version this SDK is built for, sent on every request as the
@@ -282,8 +282,8 @@ impl HttpClient {
 /// Map a non-2xx response to [`Error::Api`], keeping the contract fields
 /// (`error_code`, `request_id`, `param`, `valid_values`) when the body is the
 /// JSON error envelope, and the plan refusal (`datatype`, `required_plans`,
-/// `upgrade_url`) of a 403 `forbidden` that names the plans, and the
-/// `merged_into` of a 404 for a sports event merged into another.
+/// `upgrade_url`) of a 403 `forbidden` that names the plans, and the optional
+/// fields of [`ErrorDetails`].
 pub(crate) fn parse_error(code: u16, body: &str) -> Error {
     #[derive(Deserialize, Default)]
     struct ErrBody {
@@ -303,8 +303,6 @@ pub(crate) fn parse_error(code: u16, body: &str) -> Error {
         datatype: Option<String>,
         #[serde(default)]
         required_plans: Option<Vec<String>>,
-        #[serde(default)]
-        merged_into: Option<String>,
         #[serde(default)]
         upgrade_url: Option<String>,
     }
@@ -333,8 +331,47 @@ pub(crate) fn parse_error(code: u16, body: &str) -> Error {
         param: parsed.param,
         valid_values: parsed.valid_values.map(Box::new),
         plan,
-        merged_into: parsed.merged_into.map(Box::new),
+        details: error_details(body).map(Box::new),
     }
+}
+
+/// The [`ErrorDetails`] of an error body. Read apart from the contract
+/// fields, so a value of an unexpected type is only left out.
+fn error_details(body: &str) -> Option<ErrorDetails> {
+    let body: serde_json::Value = serde_json::from_str(body).ok()?;
+    let text = |key: &str| {
+        let value = body.get(key)?.as_str()?;
+        (!value.is_empty()).then(|| value.to_string())
+    };
+    let int = |key: &str| body.get(key)?.as_i64();
+    let details = ErrorDetails {
+        merged_into: text("merged_into"),
+        minimum_plan: text("minimum_plan"),
+        earliest_start_ms: int("earliest_start_ms"),
+        latest_end_ms: int("latest_end_ms"),
+        max_range_ms: int("max_range_ms"),
+        retry_query: body.get("retry_query").and_then(retry_query),
+        hint: text("hint"),
+        data_catalog_url: text("data_catalog_url"),
+    };
+    (details != ErrorDetails::default()).then_some(details)
+}
+
+/// `None` unless every time value sent is an integer: half a retry is worse
+/// than none.
+fn retry_query(value: &serde_json::Value) -> Option<RetryQuery> {
+    let time = |key: &str| match value.get(key) {
+        None => Some(None),
+        Some(v) => v.as_i64().map(Some),
+    };
+    let query = RetryQuery {
+        start: time("start")?,
+        end: time("end")?,
+        timestamp: time("timestamp")?,
+        hour: time("hour")?,
+        at: time("at")?,
+    };
+    (query != RetryQuery::default()).then_some(query)
 }
 
 #[cfg(test)]
@@ -396,7 +433,7 @@ mod tests {
                 param,
                 valid_values,
                 plan,
-                merged_into,
+                details,
             } => {
                 assert_eq!(message, "Request failed with status 502");
                 assert_eq!(code, 502);
@@ -405,9 +442,72 @@ mod tests {
                 assert!(param.is_none());
                 assert!(valid_values.is_none());
                 assert!(plan.is_none());
-                assert!(merged_into.is_none());
+                assert!(details.is_none());
             }
             other => panic!("expected an API error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn refusals_and_rate_limits_keep_their_details() {
+        let today = r#"{"success":false,"code":403,"error_code":"forbidden","error":"Free data runs through yesterday.","request_id":"r","reason":"today_needs_build","data_ends_on":"2026-12-22","required_plans":["build","pro","scale","enterprise"],"upgrade_url":"https://0xarchive.io/pricing","minimum_plan":"build","latest_end_ms":1797983999999,"retry_query":{"start":1797980399999,"end":1797983999999}}"#;
+        let err = parse_error(403, today);
+        assert!(err.plan_required().is_some());
+        let details = ErrorDetails {
+            minimum_plan: Some("build".into()),
+            latest_end_ms: Some(1_797_983_999_999),
+            retry_query: Some(RetryQuery {
+                start: Some(1_797_980_399_999),
+                end: Some(1_797_983_999_999),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert_eq!(err.details(), Some(&details));
+
+        let depth = r#"{"success":false,"code":403,"error_code":"historical_depth_exceeded","error":"Your plan includes the most recent 30 days of history.","request_id":"r","required_plans":["build"],"upgrade_url":"https://0xarchive.io/pricing","minimum_plan":"build","earliest_start_ms":1795392000001}"#;
+        let details = ErrorDetails {
+            minimum_plan: Some("build".into()),
+            earliest_start_ms: Some(1_795_392_000_001),
+            ..Default::default()
+        };
+        assert_eq!(parse_error(403, depth).details(), Some(&details));
+
+        let span = r#"{"success":false,"code":403,"error_code":"historical_range_exceeded","error":"Maximum range is 30 days per request on your plan.","request_id":"r","minimum_plan":"build","max_range_ms":2592000000,"retry_query":{"start":1,"end":2,"new":"x"},"build_reach":{"available_from_ms":1681862400000}}"#;
+        let details = ErrorDetails {
+            minimum_plan: Some("build".into()),
+            max_range_ms: Some(2_592_000_000),
+            retry_query: Some(RetryQuery {
+                start: Some(1),
+                end: Some(2),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert_eq!(parse_error(403, span).details(), Some(&details));
+
+        let limited = r#"{"success":false,"code":429,"error_code":"rate_limited","error":"Rate limit exceeded. Please slow down.","request_id":"r","retry_after":1,"hint":"For large date ranges, consider a bulk export.","data_catalog_url":"https://0xarchive.io/data"}"#;
+        let details = ErrorDetails {
+            hint: Some("For large date ranges, consider a bulk export.".into()),
+            data_catalog_url: Some("https://0xarchive.io/data".into()),
+            ..Default::default()
+        };
+        assert_eq!(parse_error(429, limited).details(), Some(&details));
+
+        let plain = r#"{"success":false,"code":400,"error_code":"invalid_parameter","error":"Invalid side."}"#;
+        assert_eq!(parse_error(400, plain).details(), None);
+    }
+
+    #[test]
+    fn details_of_the_wrong_type_are_left_out() {
+        for retry in [r#""soon""#, "{}", r#"{"later":1}"#, r#"{"start":1,"end":"2"}"#, r#"{"at":true}"#] {
+            let body = format!(
+                r#"{{"error":"Too old.","error_code":"historical_depth_exceeded","minimum_plan":7,"earliest_start_ms":"1795392000001","latest_end_ms":1.5,"max_range_ms":true,"retry_query":{retry},"hint":["x"],"data_catalog_url":null,"merged_into":3}}"#
+            );
+            let err = parse_error(403, &body);
+            assert_eq!(err.error_code(), Some(&ErrorCode::HistoricalDepthExceeded));
+            assert!(err.to_string().starts_with("Too old."));
+            assert_eq!(err.details(), None, "{retry}");
         }
     }
 

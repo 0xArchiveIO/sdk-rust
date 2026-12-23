@@ -2969,7 +2969,7 @@ match client.hyperliquid.orderbook.get("BTC", None).await {
 ```
 
 `Error` also has `error_code()`, `status()`, `request_id()`, `param()`,
-`valid_values()`, `plan_required()` and `merged_into()` accessors.
+`valid_values()`, `plan_required()`, `merged_into()` and `details()` accessors.
 `merged_into()` is set on the 404 for a sports event that was merged into
 another, with the id to use instead. `plan_required()` is set
 when the plan does not include the dataset (HTTP 403, `forbidden`): it
@@ -2981,6 +2981,18 @@ Build, Pro, Scale and Enterprise, and the message names the last day Free
 serves. The request is not charged; end the window before today's 00:00 UTC to
 stay on Free. WebSocket `ServerMsg::Error` messages carry the
 same `error_code`.
+
+`details()` returns an `ErrorDetails` with the extra fields some refusals
+carry. Each is `None` when the API did not send it:
+
+- `minimum_plan`: the lowest plan that removes a Free limit.
+- `earliest_start_ms`: the earliest start your history window allows (Unix ms).
+- `latest_end_ms`: the latest time Free serves (Unix ms).
+- `max_range_ms`: the longest time range allowed in one request (ms).
+- `retry_query`: time parameters to use in place of yours; drop any cursor.
+- `hint`: a suggestion sent with some `rate_limited` errors.
+- `data_catalog_url`: where to get a bulk export, sent with `hint`.
+- `merged_into`: the same id as `merged_into()`.
 
 ## Examples
 

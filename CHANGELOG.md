@@ -6,6 +6,18 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 ## [Unreleased]
 
 - Identify REST requests with a configurable `User-Agent`, optional integration tag and opt-out for coding-agent detection.
+- `Error::details()` returns the new `ErrorDetails`: on refused requests
+  `minimum_plan`, `earliest_start_ms`, `latest_end_ms`, `max_range_ms` and
+  `retry_query` (`RetryQuery`), and on rate limits `hint` and
+  `data_catalog_url`. Each is `None` when the API does not send it.
+
+### Upgrading from 1.23
+
+- **`Error::Api` has `details` in place of `merged_into`.** Code that names
+  the `merged_into` field, or every field, of `Error::Api` needs `details`
+  or `..`; `details` holds `merged_into`. `Error::merged_into()` and other
+  patterns with `..` are unchanged. Later error fields go into
+  `ErrorDetails`, which can grow without another change to `Error::Api`.
 
 ## [1.23.0] - 2026-12-19
 

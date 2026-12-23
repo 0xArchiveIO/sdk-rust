@@ -224,6 +224,61 @@ pub struct PlanRequired {
     pub upgrade_url: Option<String>,
 }
 
+/// Replacement time parameters suggested by a refused Free request, all Unix
+/// milliseconds. Use them in place of the request's time parameters and drop
+/// any pagination cursor; keep the other parameters.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct RetryQuery {
+    pub start: Option<i64>,
+    pub end: Option<i64>,
+    pub timestamp: Option<i64>,
+    pub hour: Option<i64>,
+    pub at: Option<i64>,
+}
+
+/// Fields the API adds to some errors, read with [`Error::details`]. Each is
+/// `None` when the API did not send it, or sent a value of another type.
+///
+/// ```
+/// # async fn example(client: oxarchive::OxArchive) {
+/// if let Err(e) = client.hyperliquid.orderbook.get("BTC", None).await {
+///     if let Some(retry) = e.details().and_then(|d| d.retry_query.as_ref()) {
+///         eprintln!("{e}: retry with {:?} to {:?}", retry.start, retry.end);
+///     }
+/// }
+/// # }
+/// ```
+///
+/// More fields may be added in minor releases, so the struct cannot be built
+/// with a literal outside this crate.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ErrorDetails {
+    /// On a 404 for a sports event that was merged into another event: the
+    /// id to use instead. Also [`Error::merged_into`].
+    pub merged_into: Option<String>,
+    /// On a refused Free request, the lowest plan that removes the limit,
+    /// for example `build`.
+    pub minimum_plan: Option<String>,
+    /// On a `historical_depth_exceeded` refusal, the earliest `start`
+    /// allowed when the request was refused (Unix ms). The window keeps
+    /// moving, so retry with some margin.
+    pub earliest_start_ms: Option<i64>,
+    /// On a Free refusal for today's data, the latest time Free serves
+    /// (Unix ms).
+    pub latest_end_ms: Option<i64>,
+    /// On a `historical_range_exceeded` plan refusal, the longest
+    /// `end - start` allowed (ms).
+    pub max_range_ms: Option<i64>,
+    /// Suggested replacement time parameters.
+    pub retry_query: Option<RetryQuery>,
+    /// On some `rate_limited` refusals, a suggestion from the API.
+    pub hint: Option<String>,
+    /// Sent with `hint`: the Data Catalog, for bulk exports.
+    pub data_catalog_url: Option<String>,
+}
+
 /// An error returned by the 0xArchive API or the SDK itself.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -254,10 +309,9 @@ pub enum Error {
         /// Set when the plan does not include the dataset (HTTP 403,
         /// `forbidden`, with the plans that do).
         plan: Option<Box<PlanRequired>>,
-        /// Set on a 404 for a sports event that was merged into another
-        /// event: the id to use instead. Boxed to keep `Error` small;
-        /// [`Error::merged_into`] reads it as a `&str`.
-        merged_into: Option<Box<String>>,
+        /// Set when the body carried any of the fields in [`ErrorDetails`].
+        /// Boxed to keep `Error` small; read it with [`Error::details`].
+        details: Option<Box<ErrorDetails>>,
     },
 
     /// The request timed out.
@@ -344,7 +398,17 @@ impl Error {
     /// ```
     pub fn merged_into(&self) -> Option<&str> {
         match self {
-            Error::Api { merged_into, .. } => merged_into.as_deref().map(String::as_str),
+            Error::Api { details, .. } => details.as_ref()?.merged_into.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// The extra fields of an [`Error::Api`]: retry dates and the plan that
+    /// lifts the limit on a refused Free request, the bulk export hint on
+    /// some rate limits, and `merged_into`. `None` when the API sent none.
+    pub fn details(&self) -> Option<&ErrorDetails> {
+        match self {
+            Error::Api { details, .. } => details.as_deref(),
             _ => None,
         }
     }
