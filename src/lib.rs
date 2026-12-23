@@ -338,7 +338,7 @@ pub mod ws;
 
 // Re-export the main entry points at the crate root.
 pub use client::{ClientBuilder, OxArchive, SymbolsParams, API_VERSION, API_VERSION_HEADER};
-pub use error::{Error, ErrorCode, PlanRequired, Result};
+pub use error::{Error, ErrorCode, ErrorDetails, PlanRequired, Result, RetryQuery};
 pub use exchanges::{Hip4, Hip4ListQuestionsParams, RhLighterClient};
 pub use l4_reconstructor::{L4OrderBookReconstructor, L4Order, L4Diff, L2Level};
 pub use orderbook_reconstructor::{
