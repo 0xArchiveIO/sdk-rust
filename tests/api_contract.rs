@@ -16,7 +16,7 @@ use oxarchive::{
     RecentTradesParams, SymbolsParams, TradeSide, API_VERSION,
 };
 use serde_json::{json, Value};
-use wiremock::matchers::{header, method, path, query_param, query_param_is_missing};
+use wiremock::matchers::{any, header, method, path, query_param, query_param_is_missing};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 fn client(server: &MockServer) -> OxArchive {
@@ -438,6 +438,7 @@ async fn api_errors_expose_the_contract_fields() {
             valid_values,
             plan,
             details,
+            ..
         } => {
             assert_eq!(code, 400);
             assert_eq!(error_code, Some(ErrorCode::InvalidParameter));
@@ -488,6 +489,30 @@ async fn api_errors_expose_the_contract_fields() {
             ..
         }
     ));
+}
+
+/// The "After" examples in the changelog's upgrade note.
+#[tokio::test]
+async fn upgrade_note_examples_work() {
+    let server = MockServer::start().await;
+    Mock::given(any())
+        .respond_with(ResponseTemplate::new(429).set_body_json(json!({
+            "error": "Slow down.",
+            "error_code": "rate_limited"
+        })))
+        .mount(&server)
+        .await;
+    let client = OxArchive::builder("test-key").base_url(server.uri()).build().unwrap();
+    let err = client.hyperliquid.orderbook.get("BTC", None).await.unwrap_err();
+    assert_eq!(err.error_code(), Some(&ErrorCode::RateLimited));
+    let text = match err {
+        Error::Api { message, .. } => message,
+        Error::Timeout => "timed out".into(),
+        Error::Http(e) => e.to_string(),
+        Error::Deserialize(m) | Error::InvalidParam(m) => m,
+        other => other.to_string(),
+    };
+    assert_eq!(text, "Slow down.");
 }
 
 #[test]

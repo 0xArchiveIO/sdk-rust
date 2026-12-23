@@ -295,7 +295,12 @@ pub(crate) fn missing_key_message(signup_url: Option<&str>, docs_url: Option<&st
 }
 
 /// An error returned by the 0xArchive API or the SDK itself.
+///
+/// The enum and its `Api` variant are `#[non_exhaustive]`: outside this
+/// crate, a `match` needs a catch-all arm and a pattern on `Error::Api` needs
+/// `..`, so later releases can add errors and fields without breaking it.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum Error {
     /// The API returned an error response.
     ///
@@ -307,6 +312,7 @@ pub enum Error {
         "{message} (HTTP {code}{})",
         .error_code.as_ref().map(|c| format!(", {c}")).unwrap_or_default()
     )]
+    #[non_exhaustive]
     Api {
         /// Human-readable description of the error.
         message: String,
