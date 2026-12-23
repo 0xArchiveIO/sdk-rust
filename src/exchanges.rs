@@ -314,8 +314,9 @@ impl Hip3Client {
 ///
 /// Spot has **no funding, no open interest, and no liquidations**.
 /// Trade history backfills to 2025-03-22; candle history starts exactly at
-/// 2025-03-22T10:50:22Z. Orderbook, L4, TWAP, and freshness data are live-only
-/// from May 5, 2026.
+/// 2025-03-22T10:50:22Z. L2 order book, L4 order book and TWAP history start
+/// on May 5, 2026 (PURR-USDC L4 from March 11, 2026). Order events and L4 diffs
+/// are served over REST from March 10, 2026.
 #[derive(Debug, Clone)]
 pub struct SpotClient {
     http: HttpClient,
