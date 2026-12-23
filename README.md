@@ -134,10 +134,10 @@ them.
 
 | Venue | Coverage | Notes |
 | --- | --- | --- |
-| Hyperliquid | Order book from 2023-04-15; every core trade from 2025-03-22 10:48, plus some earlier trades back to 2023-04-15 03:31 (capped per wallet); funding, OI, and price history from 2023-05-20 02:50; trade-built candles from 2025-03-22 12:00 (earlier `1d` and `4h` via REST); liquidations from 2025-12-22; L4 and order history from 2026-03-11 01:03; full-depth L2 via REST from 2026-04-01 and WebSocket replay from 2026-03-11 | Core perpetuals. |
-| Hyperliquid HIP-3 | Price history from 2025-10-13 12:12; trades from 2025-10-13 12:24; candles and liquidations from 2025-12-22; order book from 2026-02-16 16:57; funding and OI from 2026-02-16 17:03; L4 and order history from 2026-03-11 01:03; full-depth L2 via REST from 2026-04-01 and WebSocket replay from 2026-03-11 | Builder perps; funding and OI update at roughly 10 seconds. |
+| Hyperliquid | Order book from 2023-04-15; every core trade from 2025-03-22 10:48, plus some earlier trades back to 2023-04-15 03:31 (capped per wallet); funding, OI, and price history from 2023-05-20 02:50; trade-built candles from 2025-03-22 12:00 (earlier `1d` and `4h` via REST); liquidations from 2025-12-22; order events and L4 diffs via REST from 2026-03-10 22:00; L4 order book from 2026-03-11 01:03; full-depth L2 via REST from 2026-04-01 and WebSocket replay from 2026-03-11 | Core perpetuals. |
+| Hyperliquid HIP-3 | Price history from 2025-10-13 12:12; trades from 2025-10-13 12:24; candles and liquidations from 2025-12-22; order book from 2026-02-16 16:57; funding and OI from 2026-02-16 17:03; order events and L4 diffs via REST from 2026-03-10 22:00; L4 order book from 2026-03-11 01:03; full-depth L2 via REST from 2026-04-01 and WebSocket replay from 2026-03-11 | Builder perps; funding and OI update at roughly 10 seconds. |
 | Hyperliquid HIP-4 | L4 and order history from 2026-05-02 07:47; trades and candles from 2026-05-02 08:00; order book, outcome-side OI, and price history from 2026-05-02 16:51 | Outcome markets; OI updates at ~10s. No funding or liquidations. |
-| Hyperliquid Spot | Candles from 2025-03-22 10:50; trades from 2025-03-22 10:50:22; TWAP from 2026-05-05 13:05; order book from 2026-05-05 19:56; L4 and order history from 2026-05-05 22:57 | Dashed symbols (`HYPE-USDC`, `PURR-USDC`, ...); list them with `client.hyperliquid.spot.pairs.list()`. No funding, OI, or liquidations. |
+| Hyperliquid Spot | Candles from 2025-03-22 10:50; trades from 2025-03-22 10:50:22; TWAP from 2026-05-05 13:05; order book from 2026-05-05 19:56; L4 order book from 2026-05-05 22:57 (PURR-USDC from 2026-03-11 01:03); order events and L4 diffs via REST from 2026-03-10 22:00 | Dashed symbols (`HYPE-USDC`, `PURR-USDC`, ...); list them with `client.hyperliquid.spot.pairs.list()`. No funding, OI, or liquidations. |
 | Lighter (mainnet) | Trades from 2025-01-17 08:43 (exact starts vary by market); candles from 2025-08-01; funding, OI, and price history from 2025-08-25 15:28; order book from 2026-01-29 02:13; L3 from 2026-03-05 03:33; liquidations from 2026-06-10 | Maker/taker trade context; L3 caps at 250 orders per side; funding/OI update at ~10s. |
 | Lighter (Robinhood Chain) | Candles from 2026-06-26 20:10; trades and liquidations from 2026-06-26 20:10:26 (venue launch); order book, OI, funding, and price history from 2026-08-22 18:43 | Second Lighter deployment, quoted in USDG, with perps (`BTC`) and spot pairs (`AAPL-USDG`); list them with `client.rh_lighter.instruments.list()`. No L3. |
 | Build-and-above datasets | Trade intent hourly from 2025-05-25 15:00 (HIP-3 from 2025-10-13 12:00), minute intervals from 2026-07-14, second intervals for the last 3 days; USDC flows from 2025-09-27 09:33; moving-average breadth per length (see [below](#trade-intent-usdc-flows-moving-average-breadth-and-positioning)); positioning for the current window only; the momentum factor from 2025-05-24 01:00 | Build, Pro, Scale and Enterprise plans. Hyperliquid core and HIP-3; USDC flows and the momentum factor on Hyperliquid core only. |
@@ -900,7 +900,7 @@ Order history, order flow aggregation, and TP/SL order queries. Available on `cl
 use chrono::{Duration, Utc};
 use oxarchive::resources::orders::*;
 
-// Order history is served from 2026-03-11 01:03 UTC; read the last ten minutes
+// Order history is served from 2026-03-10 22:00 UTC; read the last ten minutes
 let end = Utc::now();
 let start = end - Duration::minutes(10);
 let orders = client.hyperliquid.orders.history("BTC", OrderHistoryParams {
@@ -1242,10 +1242,10 @@ the dashed form to the wire format (`PURR/USDC`, `@107`) internally.
 Spot has **no funding, no open interest, and no liquidations**. Trade history
 is served from **2025-03-22T10:50:22Z**. Spot candle history starts exactly at
 **2025-03-22T10:50:00Z**, supports `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1d`,
-and `1w`, and accepts at most 1,000 rows per page. The order book, L4, and TWAP have
-no history before live capture began: TWAP from 2026-05-05 13:05 UTC, the
-order book from 2026-05-05 19:56 UTC, and L4 and order history from
-2026-05-05 22:57 UTC.
+and `1w`, and accepts at most 1,000 rows per page. Order events and L4 diffs are
+served over REST from 2026-03-10 22:00 UTC, TWAP from 2026-05-05 13:05 UTC, the
+order book from 2026-05-05 19:56 UTC, and the L4 order book from
+2026-05-05 22:57 UTC (PURR-USDC from 2026-03-11 01:03 UTC).
 
 `SpotPair` carries the pair's `symbol`, `base` and `quote` tokens, the
 Hyperliquid wire-format pair (`wire_symbol`, such as `PURR/USDC` or `@107`),
@@ -2761,8 +2761,9 @@ nearest L4 checkpoint at or before `start` arrives as an `l4_snapshot` frame
 (`ServerMsg::L4Batch`) as fast as the server sends them. `speed` is ignored
 (pass `None`), `replay.seek` is refused, and these channels replay one at a time:
 `replay_multi()` rejects them before sending. L4 replay starts at
-2026-03-11 01:03 UTC for Hyperliquid, HIP-3 and Spot, and at
-2026-05-02 07:47 UTC for HIP-4.
+2026-03-11 01:03 UTC for Hyperliquid and HIP-3, at 2026-05-02 07:47 UTC for
+HIP-4, and at 2026-05-05 22:57 UTC or later for Spot (PURR-USDC from
+2026-03-11 01:03 UTC).
 
 A replay request on a channel without replay (`ticker`, `all_tickers`, and the
 Spot `spot_orderbook` and `spot_trades` channels) is answered with an error
