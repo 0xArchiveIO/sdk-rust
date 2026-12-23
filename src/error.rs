@@ -244,7 +244,7 @@ pub struct RetryQuery {
 /// # async fn example(client: oxarchive::OxArchive) {
 /// if let Err(e) = client.hyperliquid.orderbook.get("BTC", None).await {
 ///     if let Some(retry) = e.details().and_then(|d| d.retry_query.as_ref()) {
-///         eprintln!("{e}: retry with {:?} to {:?}", retry.start, retry.end);
+///         eprintln!("{e}: retry with timestamp {:?}", retry.timestamp);
 ///     }
 /// }
 /// # }
@@ -263,13 +263,13 @@ pub struct ErrorDetails {
     pub minimum_plan: Option<String>,
     /// On a `historical_depth_exceeded` refusal, the earliest `start`
     /// allowed when the request was refused (Unix ms). The window keeps
-    /// moving, so retry with some margin.
+    /// moving, so add a minute before retrying.
     pub earliest_start_ms: Option<i64>,
     /// On a Free refusal for today's data, the latest time Free serves
     /// (Unix ms).
     pub latest_end_ms: Option<i64>,
     /// On a `historical_range_exceeded` plan refusal, the longest
-    /// `end - start` allowed (ms).
+    /// `end - start` the plan allows (ms). A route can have a lower limit.
     pub max_range_ms: Option<i64>,
     /// Suggested replacement time parameters.
     pub retry_query: Option<RetryQuery>,

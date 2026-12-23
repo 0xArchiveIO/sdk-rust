@@ -3,6 +3,8 @@
 use reqwest::header::{HeaderMap, HeaderValue, CONTENT_TYPE};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
+use serde_json::value::RawValue;
+use std::collections::HashMap;
 use std::sync::Arc;
 pub(crate) use std::time::Duration;
 
@@ -338,19 +340,16 @@ pub(crate) fn parse_error(code: u16, body: &str) -> Error {
 /// The [`ErrorDetails`] of an error body. Read apart from the contract
 /// fields, so a value of an unexpected type is only left out.
 fn error_details(body: &str) -> Option<ErrorDetails> {
-    let body: serde_json::Value = serde_json::from_str(body).ok()?;
-    let text = |key: &str| {
-        let value = body.get(key)?.as_str()?;
-        (!value.is_empty()).then(|| value.to_string())
-    };
-    let int = |key: &str| body.get(key)?.as_i64();
+    let body: HashMap<String, &RawValue> = serde_json::from_str(body).ok()?;
+    let text = |key: &str| serde_json::from_str::<String>(body.get(key)?.get()).ok();
+    let int = |key: &str| serde_json::from_str::<i64>(body.get(key)?.get()).ok();
     let details = ErrorDetails {
         merged_into: text("merged_into"),
         minimum_plan: text("minimum_plan"),
         earliest_start_ms: int("earliest_start_ms"),
         latest_end_ms: int("latest_end_ms"),
         max_range_ms: int("max_range_ms"),
-        retry_query: body.get("retry_query").and_then(retry_query),
+        retry_query: body.get("retry_query").and_then(|v| retry_query(v.get())),
         hint: text("hint"),
         data_catalog_url: text("data_catalog_url"),
     };
@@ -359,10 +358,11 @@ fn error_details(body: &str) -> Option<ErrorDetails> {
 
 /// `None` unless every time value sent is an integer: half a retry is worse
 /// than none.
-fn retry_query(value: &serde_json::Value) -> Option<RetryQuery> {
+fn retry_query(value: &str) -> Option<RetryQuery> {
+    let value: HashMap<String, &RawValue> = serde_json::from_str(value).ok()?;
     let time = |key: &str| match value.get(key) {
         None => Some(None),
-        Some(v) => v.as_i64().map(Some),
+        Some(v) => serde_json::from_str(v.get()).ok().map(Some),
     };
     let query = RetryQuery {
         start: time("start")?,
@@ -473,13 +473,13 @@ mod tests {
         };
         assert_eq!(parse_error(403, depth).details(), Some(&details));
 
-        let span = r#"{"success":false,"code":403,"error_code":"historical_range_exceeded","error":"Maximum range is 30 days per request on your plan.","request_id":"r","minimum_plan":"build","max_range_ms":2592000000,"retry_query":{"start":1,"end":2,"new":"x"},"build_reach":{"available_from_ms":1681862400000}}"#;
+        let span = r#"{"success":false,"code":403,"error_code":"historical_range_exceeded","error":"Maximum range is 30 days per request on your plan.","request_id":"r","required_plans":["build","pro","scale","enterprise"],"upgrade_url":"https://0xarchive.io/pricing","minimum_plan":"build","max_range_ms":2592000000,"retry_query":{"start":1797980399999,"end":1797983999999},"build_reach":{"available_from_ms":1681862400000}}"#;
         let details = ErrorDetails {
             minimum_plan: Some("build".into()),
             max_range_ms: Some(2_592_000_000),
             retry_query: Some(RetryQuery {
-                start: Some(1),
-                end: Some(2),
+                start: Some(1_797_980_399_999),
+                end: Some(1_797_983_999_999),
                 ..Default::default()
             }),
             ..Default::default()
@@ -496,6 +496,29 @@ mod tests {
 
         let plain = r#"{"success":false,"code":400,"error_code":"invalid_parameter","error":"Invalid side."}"#;
         assert_eq!(parse_error(400, plain).details(), None);
+    }
+
+    #[test]
+    fn single_time_retries_are_read_and_unknown_values_ignored() {
+        let one = |key: &str| {
+            let body = format!(
+                r#"{{"error":"No.","error_code":"forbidden","merged_into":"e1","future":1e400,"retry_query":{{"{key}":1797980400000,"new":1e400}}}}"#
+            );
+            let err = parse_error(403, &body);
+            assert_eq!(err.merged_into(), Some("e1"));
+            err.details().unwrap().retry_query.clone().unwrap()
+        };
+        let time = Some(1_797_980_400_000);
+        let query = RetryQuery::default;
+        assert_eq!(one("timestamp"), RetryQuery { timestamp: time, ..query() });
+        assert_eq!(one("hour"), RetryQuery { hour: time, ..query() });
+        assert_eq!(one("at"), RetryQuery { at: time, ..query() });
+
+        let latest = r#"{"error":"No.","error_code":"forbidden","minimum_plan":"build","latest_end_ms":1797983999999}"#;
+        let err = parse_error(403, latest);
+        let details = err.details().unwrap();
+        assert_eq!(details.latest_end_ms, Some(1_797_983_999_999));
+        assert_eq!(details.retry_query, None);
     }
 
     #[test]

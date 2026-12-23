@@ -6,7 +6,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 ## [Unreleased]
 
 - Identify REST requests with a configurable `User-Agent`, optional integration tag and opt-out for coding-agent detection.
-- `Error::details()` returns the new `ErrorDetails`: on refused requests
+- `Error::details()` returns `Option<&ErrorDetails>`: on refused requests
   `minimum_plan`, `earliest_start_ms`, `latest_end_ms`, `max_range_ms` and
   `retry_query` (`RetryQuery`), and on rate limits `hint` and
   `data_catalog_url`. Each is `None` when the API does not send it.

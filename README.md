@@ -2982,13 +2982,15 @@ serves. The request is not charged; end the window before today's 00:00 UTC to
 stay on Free. WebSocket `ServerMsg::Error` messages carry the
 same `error_code`.
 
-`details()` returns an `ErrorDetails` with the extra fields some refusals
-carry. Each is `None` when the API did not send it:
+`details()` returns `Some(&ErrorDetails)` when the API sent at least one of these
+fields, and `None` otherwise. Each field is `None` when the API did not send it:
 
 - `minimum_plan`: the lowest plan that removes a Free limit.
-- `earliest_start_ms`: the earliest start your history window allows (Unix ms).
+- `earliest_start_ms`: the earliest start your history window allowed when
+  the request was refused (Unix ms); add a minute on a retry.
 - `latest_end_ms`: the latest time Free serves (Unix ms).
-- `max_range_ms`: the longest time range allowed in one request (ms).
+- `max_range_ms`: the longest time range your plan allows in one request (ms); a
+  route can have a lower limit.
 - `retry_query`: time parameters to use in place of yours; drop any cursor.
 - `hint`: a suggestion sent with some `rate_limited` errors.
 - `data_catalog_url`: where to get a bulk export, sent with `hint`.
