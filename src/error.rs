@@ -263,7 +263,7 @@ pub struct ErrorDetails {
     pub minimum_plan: Option<String>,
     /// On a `historical_depth_exceeded` refusal, the earliest `start`
     /// allowed when the request was refused (Unix ms). The window keeps
-    /// moving, so add a minute before retrying.
+    /// moving, so retry with it within a few minutes and do not store it.
     pub earliest_start_ms: Option<i64>,
     /// On a Free refusal for today's data, the latest time Free serves
     /// (Unix ms).
