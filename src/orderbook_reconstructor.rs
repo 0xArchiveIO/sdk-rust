@@ -68,7 +68,7 @@ fn to_price_level(l: &InternalLevel) -> PriceLevel {
 /// | [`reconstruct_all`](Self::reconstruct_all) | Need every intermediate state |
 /// | [`reconstruct_final`](Self::reconstruct_final) | Only need the final state |
 /// | [`initialize`](Self::initialize) + [`apply_delta`](Self::apply_delta) loop | Custom streaming logic |
-/// | [`detect_gaps`](Self::detect_gaps) | Validate data integrity before reconstruction |
+/// | [`detect_gaps`](Self::detect_gaps) | List jumps between sequence numbers |
 #[derive(Debug)]
 pub struct OrderBookReconstructor {
     bids: HashMap<u64, InternalLevel>,
@@ -236,7 +236,7 @@ impl OrderBookReconstructor {
         self.initialize(checkpoint);
 
         let mut sorted_deltas: Vec<&OrderbookDelta> = deltas.iter().collect();
-        sorted_deltas.sort_by_key(|d| d.sequence);
+        sorted_deltas.sort_by_key(|d| (d.timestamp, d.sequence));
 
         if opts.emit_all {
             snapshots.push(self.get_snapshot(opts.depth));
@@ -270,7 +270,7 @@ impl OrderBookReconstructor {
         self.initialize(checkpoint);
 
         let mut sorted_deltas: Vec<&OrderbookDelta> = deltas.iter().collect();
-        sorted_deltas.sort_by_key(|d| d.sequence);
+        sorted_deltas.sort_by_key(|d| (d.timestamp, d.sequence));
 
         for delta in sorted_deltas {
             self.apply_delta(delta);
@@ -279,10 +279,11 @@ impl OrderBookReconstructor {
         self.get_snapshot(depth)
     }
 
-    /// Check for sequence gaps in a set of deltas.
+    /// List the jumps between consecutive sequence numbers.
     ///
-    /// Returns a list of `(expected_sequence, actual_sequence)` pairs. An
-    /// empty vec means there are no gaps and the data is contiguous.
+    /// Returns `(expected_sequence, actual_sequence)` pairs, one per jump.
+    /// Sequence numbers are not consecutive within one market, so a jump
+    /// does not mean an update is missing.
     ///
     /// # Example
     ///

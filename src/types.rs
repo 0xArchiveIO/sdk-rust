@@ -1582,7 +1582,7 @@ pub struct Web3SubscribeResult {
 /// A single atomic change to the order book.
 ///
 /// Deltas are returned by the tick-level orderbook history endpoint
-/// and must be applied in sequence order. A `size` of
+/// and must be applied in `(timestamp, sequence)` order. A `size` of
 /// `0.0` means the price level should be removed entirely.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OrderbookDelta {
@@ -1594,7 +1594,8 @@ pub struct OrderbookDelta {
     pub price: f64,
     /// New total size at this level. `0.0` means remove.
     pub size: f64,
-    /// Monotonically increasing sequence number.
+    /// Orders deltas that share a timestamp. Not consecutive within one
+    /// market, and it can restart from a low value.
     pub sequence: i64,
 }
 

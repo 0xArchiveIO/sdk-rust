@@ -38,7 +38,9 @@ pub struct TickPageParams {
     pub start: Timestamp,
     /// End of the range. Keep it unchanged while paging.
     pub end: Timestamp,
-    /// Price levels per side on the checkpoint.
+    /// Price levels per side on the checkpoint. Leave it `None` to rebuild
+    /// the book: levels trimmed here never come back. Trim the output with
+    /// `get_snapshot` instead.
     pub depth: Option<i32>,
     /// The previous page's `next_cursor`; `None` for the first page.
     pub cursor: Option<String>,
@@ -305,7 +307,8 @@ impl OrderBookResource {
         depth: Option<i32>,
         emit_all: bool,
     ) -> Result<Vec<ReconstructedOrderBook>> {
-        let tick_data = self.history_tick(symbol, start, end, depth).await?;
+        // `depth` trims the output, not the checkpoint the book is built from.
+        let tick_data = self.history_tick(symbol, start, end, None).await?;
         let mut reconstructor = OrderBookReconstructor::new();
         let options = ReconstructOptions {
             depth: depth.map(|d| d as usize),
@@ -333,10 +336,8 @@ impl OrderBookResource {
         depth: Option<i32>,
     ) -> Result<Vec<ReconstructedOrderBook>> {
         let depth_usize = depth.map(|d| d as usize);
-        let mut params = TickPageParams {
-            depth,
-            ..TickPageParams::new(start, end)
-        };
+        // No `depth`: it would trim the checkpoint the book is built from.
+        let mut params = TickPageParams::new(start, end);
 
         let mut reconstructor = OrderBookReconstructor::new();
         let mut all_snapshots = Vec::new();
