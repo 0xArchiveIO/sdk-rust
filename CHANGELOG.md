@@ -3,6 +3,20 @@
 All notable changes to the `oxarchive` Rust SDK are tracked in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 
+## [Unreleased]
+
+### Fixed
+- `OrderBookReconstructor` applies Lighter tick deltas in `(timestamp,
+  sequence)` order, the order the API returns them. It sorted by `sequence`
+  alone, which can restart from a low value, so a book rebuilt across a
+  restart could hold wrong prices and sizes. `collect_tick_history` already
+  used the right order.
+- Books rebuilt with a `depth` limit are correct. The limit also trimmed the
+  book they were rebuilt from, so levels that later moved into range were
+  missing. It now trims only the books returned.
+- `detect_gaps` is documented as listing sequence jumps, which are normal
+  within one market. The README no longer presents them as missing data.
+
 ## [2.0.0] - 2026-12-24
 
 Request identification and typed details on refused requests. This release

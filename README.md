@@ -433,12 +433,6 @@ let tick_data = client.lighter.orderbook.history_tick(
     "BTC", start, end, None,
 ).await?;
 
-// Check data integrity
-let gaps = OrderBookReconstructor::detect_gaps(&tick_data.deltas);
-if !gaps.is_empty() {
-    eprintln!("Sequence gaps detected: {:?}", gaps);
-}
-
 // Reconstruct with full control
 let mut reconstructor = OrderBookReconstructor::new();
 reconstructor.initialize(&tick_data.checkpoint);
@@ -458,7 +452,7 @@ println!("Final mid price: {:?}", final_state.mid_price);
 
 #### Manual Pagination
 
-For large time ranges where memory is a concern, paginate manually instead of using `collect_tick_history`. The first page carries the checkpoint at or before `start`; each later page carries only deltas to apply on top of the running book. A page holds a bounded number of deltas (100 by default), so continue while `has_more` is `true`, passing the page's cursor back with the same `start`, `end`, and `depth`:
+For large time ranges where memory is a concern, paginate manually instead of using `collect_tick_history`. The first page carries the checkpoint at or before `start`; each later page carries only deltas to apply on top of the running book. A page holds a bounded number of deltas (100 by default), so continue while `has_more` is `true`, passing the page's cursor back with the same `start` and `end`. Limit levels in `get_snapshot`, not in the request, which would trim the book you build from:
 
 ```rust
 use chrono::{Duration, Utc};
@@ -467,10 +461,7 @@ use oxarchive::resources::orderbook::TickPageParams;
 
 let end = Utc::now().timestamp_millis();
 let start = end - Duration::minutes(10).num_milliseconds();
-let mut params = TickPageParams {
-    depth: Some(20),
-    ..TickPageParams::new(start, end)
-};
+let mut params = TickPageParams::new(start, end);
 let mut reconstructor = OrderBookReconstructor::new();
 
 loop {
