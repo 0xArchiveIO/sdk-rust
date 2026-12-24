@@ -299,7 +299,7 @@
 //! replay:
 //!
 //! ```toml
-//! oxarchive = { version = "1.23", features = ["websocket"] }
+//! oxarchive = { version = "2.0", features = ["websocket"] }
 //! ```
 //!
 //! Live subscriptions cover the supported Hyperliquid channels and four
