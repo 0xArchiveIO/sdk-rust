@@ -3,8 +3,13 @@
 All notable changes to the `oxarchive` Rust SDK are tracked in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-24
 
+Request identification and typed details on refused requests. This release
+changes `Error` in ways that can break your build: see "Upgrading from 1.23"
+below.
+
+### Added
 - Identify REST requests with a configurable `User-Agent`, optional integration tag and opt-out for coding-agent detection.
 - `Error::details()` returns `Option<&ErrorDetails>`: on refused requests
   `minimum_plan`, `earliest_start_ms`, `latest_end_ms`, `max_range_ms` and
@@ -12,8 +17,12 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
   `data_catalog_url`. Each is `None` when the API does not send it.
 - `ErrorDetails` also has `reason`, and `signup_url` and `docs_url` when a
   request was sent without an API key.
+
+### Changed
 - The missing-key message now says to use your existing key or get a free key
   without a card, with signup and docs links.
+- `Error` and `Error::Api` are now `#[non_exhaustive]`, and `Error::Api` has
+  `details` in place of `merged_into`.
 
 ### Upgrading from 1.23
 
