@@ -277,10 +277,30 @@ pub struct ErrorDetails {
     pub hint: Option<String>,
     /// Sent with `hint`: the Data Catalog, for bulk exports.
     pub data_catalog_url: Option<String>,
+    /// Why the request was refused, on some refusals. `missing_credentials`
+    /// means it carried no API key.
+    pub reason: Option<String>,
+    /// With `missing_credentials`, where to get a free key.
+    pub signup_url: Option<String>,
+    /// With `missing_credentials`, how to send the key.
+    pub docs_url: Option<String>,
+}
+
+/// What to do about a missing key: the links the API sent, or the usual ones.
+/// `how`: where to put the key, when the SDK itself found none.
+pub(crate) fn missing_key_message(signup_url: Option<&str>, docs_url: Option<&str>, how: &str) -> String {
+    let signup = signup_url.unwrap_or("https://0xarchive.io/signup");
+    let docs = docs_url.unwrap_or("https://docs.0xarchive.io/authentication");
+    format!("No API key provided. {how}Use your existing key or get a free key without a card at {signup}. Docs: {docs}")
 }
 
 /// An error returned by the 0xArchive API or the SDK itself.
+///
+/// The enum and its `Api` variant are `#[non_exhaustive]`: outside this
+/// crate, a `match` needs a catch-all arm and a pattern on `Error::Api` needs
+/// `..`, so later releases can add errors and fields without breaking it.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum Error {
     /// The API returned an error response.
     ///
@@ -292,6 +312,7 @@ pub enum Error {
         "{message} (HTTP {code}{})",
         .error_code.as_ref().map(|c| format!(", {c}")).unwrap_or_default()
     )]
+    #[non_exhaustive]
     Api {
         /// Human-readable description of the error.
         message: String,
@@ -405,7 +426,8 @@ impl Error {
 
     /// The extra fields of an [`Error::Api`]: retry dates and the plan that
     /// lifts the limit on a refused Free request, the bulk export hint on
-    /// some rate limits, and `merged_into`. `None` when the API sent none.
+    /// some rate limits, `reason` on some refusals, the links for a request
+    /// sent without a key, and `merged_into`. `None` when the API sent none.
     pub fn details(&self) -> Option<&ErrorDetails> {
         match self {
             Error::Api { details, .. } => details.as_deref(),

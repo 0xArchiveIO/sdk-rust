@@ -10,14 +10,76 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
   `minimum_plan`, `earliest_start_ms`, `latest_end_ms`, `max_range_ms` and
   `retry_query` (`RetryQuery`), and on rate limits `hint` and
   `data_catalog_url`. Each is `None` when the API does not send it.
+- `ErrorDetails` also has `reason`, and `signup_url` and `docs_url` when a
+  request was sent without an API key.
+- The missing-key message now says to use your existing key or get a free key
+  without a card, with signup and docs links.
 
 ### Upgrading from 1.23
 
-- **`Error::Api` has `details` in place of `merged_into`.** Code that names
-  the `merged_into` field, or every field, of `Error::Api` needs `details`
-  or `..`; `details` holds `merged_into`. `Error::merged_into()` and other
-  patterns with `..` are unchanged. Later error fields go into
-  `ErrorDetails`, which can grow without another change to `Error::Api`.
+- **`Error::Api` has `details` in place of `merged_into`.** Remove
+  `merged_into` from patterns and add `..`, even if you name every current
+  field. To read the value, call `Error::merged_into()`, which is unchanged,
+  or read it from `details` (`Option<Box<ErrorDetails>>`). Patterns with `..`
+  that don't name `merged_into` are unchanged.
+- **`Error` and `Error::Api` are now `#[non_exhaustive]`.** In your code, a
+  `match` on `Error` needs a catch-all arm (`_ =>` or `other =>`), and a
+  pattern on `Error::Api` needs `..`. You can no longer build `Error::Api`, for
+  example in test mocks. Later releases can then add errors and fields
+  without breaking your build.
+
+A `match` that named every error (without the `websocket` feature):
+
+```rust
+// Before
+match err {
+    Error::Api { message, .. } => message,
+    Error::Timeout => "timed out".into(),
+    Error::Http(e) => e.to_string(),
+    Error::Deserialize(m) | Error::InvalidParam(m) => m,
+}
+
+// After: add a last arm for any other error
+match err {
+    Error::Api { message, .. } => message,
+    Error::Timeout => "timed out".into(),
+    Error::Http(e) => e.to_string(),
+    Error::Deserialize(m) | Error::InvalidParam(m) => m,
+    other => other.to_string(),
+}
+```
+
+A test that built `Error::Api` by hand:
+
+```rust
+// Before
+let err = Error::Api {
+    message: "Slow down.".into(),
+    code: 429,
+    request_id: None,
+    error_code: Some(ErrorCode::RateLimited),
+    param: None,
+    valid_values: None,
+    plan: None,
+    merged_into: None,
+};
+
+// After: in a `#[tokio::test]`, let the SDK build it from a mock response
+// (dev-dependencies: tokio, wiremock, serde_json)
+use serde_json::json;
+use wiremock::{matchers::any, Mock, MockServer, ResponseTemplate};
+
+let server = MockServer::start().await;
+Mock::given(any())
+    .respond_with(ResponseTemplate::new(429).set_body_json(json!({
+        "error": "Slow down.",
+        "error_code": "rate_limited"
+    })))
+    .mount(&server)
+    .await;
+let client = OxArchive::builder("test-key").base_url(server.uri()).build().unwrap();
+let err = client.hyperliquid.orderbook.get("BTC", None).await.unwrap_err();
+```
 
 ## [1.23.0] - 2026-12-19
 

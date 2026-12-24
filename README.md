@@ -2996,6 +2996,9 @@ fields, and `None` otherwise. Each field is `None` when the API did not send it:
 - `retry_query`: time parameters to use in place of yours; drop any cursor.
 - `hint`: a suggestion sent with some `rate_limited` errors.
 - `data_catalog_url`: where to get a bulk export, sent with `hint`.
+- `reason`: why the request was refused. `missing_credentials` means it was
+  sent without an API key; `signup_url` and `docs_url` then say where to get a
+  free one and how to send it.
 - `merged_into`: the same id as `merged_into()`.
 
 ## Examples
