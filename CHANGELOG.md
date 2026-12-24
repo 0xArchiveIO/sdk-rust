@@ -3,7 +3,9 @@
 All notable changes to the `oxarchive` Rust SDK are tracked in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 
-## [Unreleased]
+## [2.0.1] - 2026-12-24
+
+Fixes for Lighter order books rebuilt from tick history.
 
 ### Fixed
 - `OrderBookReconstructor` applies Lighter tick deltas in `(timestamp,
