@@ -48,13 +48,17 @@ pub use l3_orderbook::L3OrderBookResource;
 pub use spot::{SpotPairsResource, SpotTwapResource};
 pub use breadth::{BreadthHistoryParams, BreadthResource};
 pub use positions::{
-    AccountHistoryParams, BulkPositionsParams, GetPositionsParams, LighterAccountsResource,
+    AccountHistoryParams, AccountPerformanceParams, AccountPnlParams, BulkPositionsParams,
+    GetPositionsParams, LighterAccountsResource, LighterPerformanceResource,
     LighterPositionsResource, MarketPositionsParams, MarketSummaryParams, PositionRangeParams,
     PositionsResource,
 };
 pub use cvd::CvdParams;
 pub use oracle::OracleResource;
-pub use wallets::{WalletClassifyParams, WalletsResource};
+pub use wallets::{
+    HyperliquidWallets, WalletClassifyParams, WalletFillsParams, WalletPerformanceParams,
+    WalletPnlParams, WalletTransfersParams, WalletWindowParams, WalletsResource,
+};
 pub use webhooks::{
     CreateEndpointParams, CreateSubscriptionParams, DryRunParams, EstimateParams,
     UpdateSubscriptionParams, WebhooksResource,

@@ -1548,6 +1548,29 @@ and funding payment routes cost one credit per 1,000 rows returned, with a
 minimum of one credit per request, the same rate as trades. `account()`, `account_history()`, and
 `accounts.by_l1()` cost one credit per request.
 
+### Wallet performance
+
+Use `client.hyperliquid.wallets` or `client.hyperliquid.hip3.wallets` for `pnl`, `performance` and `fills`. On Hyperliquid core, `client.hyperliquid.wallets()` also has `transfers` and `transfers_summary`. Use `iterate_fills` or `iterate_transfers` to follow cursors within one window.
+
+For Lighter, use `client.lighter.accounts` or `client.rh_lighter.accounts` with an account index. Both have `pnl` and `performance`. L1 address lookup remains mainnet only.
+
+Set `OXARCHIVE_API_KEY` before running this example.
+
+```rust
+#[tokio::main]
+async fn main() -> oxarchive::Result<()> {
+    let client = oxarchive::OxArchive::from_env()?;
+    let address = "0x010461c14e146ac35fe42271bdc1134ee31c703a";
+    let page = client.hyperliquid.wallets.pnl(address, Default::default()).await?;
+    for bucket in page.data {
+        println!("{} {}", bucket.timestamp, bucket.net_pnl_usd);
+    }
+    Ok(())
+}
+```
+
+Included with Build, Pro, Scale and Enterprise. `fees_usd` already includes `builder_fees_usd`. Do not add the two.
+
 ### Wallet Classification (Hyperliquid and HIP-3)
 
 Precomputed daily behavior metrics for active wallets: order counts, cancel

@@ -16,10 +16,13 @@
 
 use crate::error::{Error, Result};
 use crate::http::HttpClient;
+use crate::resources::wallets::wallet_window;
 use crate::types::{
     AccountSummary, FundingPayment, LighterL1Accounts, MarketPosition, MarketPositionsSummary,
-    MetaResponse, Position, PositionChange, Timestamp, WalletPositions,
+    MetaResponse, Position, PositionChange, Timestamp, WalletPerformance, WalletPnlInterval,
+    WalletPnlPoint, WalletPositions,
 };
+use std::ops::Deref;
 
 const HOUR_MS: i64 = 3_600_000;
 
@@ -185,7 +188,7 @@ fn hour_millis(hour: &Timestamp) -> Result<i64> {
     Ok(ms)
 }
 
-fn check_address(address: &str, name: &str) -> Result<()> {
+pub(crate) fn check_address(address: &str, name: &str) -> Result<()> {
     let valid = address.len() == 42
         && address
             .strip_prefix("0x")
@@ -667,18 +670,119 @@ impl LighterPositionsResource {
     }
 }
 
-/// Lighter account lookup (`client.lighter.accounts`, mainnet only).
+/// A Lighter account P&L window, bucket width and market filter.
+#[derive(Debug, Default, Clone)]
+pub struct AccountPnlParams {
+    /// Inclusive start. Defaults to 30 days before `end`.
+    pub start: Option<Timestamp>,
+    /// Exclusive end. Defaults to now.
+    pub end: Option<Timestamp>,
+    /// UTC bucket width. Defaults to `1d`.
+    pub interval: Option<WalletPnlInterval>,
+    /// Restrict to this market, as listed by `instruments`.
+    pub symbol: Option<String>,
+}
+
+/// A Lighter account performance window and market filter.
+#[derive(Debug, Default, Clone)]
+pub struct AccountPerformanceParams {
+    /// Inclusive start. Defaults to 30 days before `end`.
+    pub start: Option<Timestamp>,
+    /// Exclusive end. Defaults to now.
+    pub end: Option<Timestamp>,
+    /// Restrict to this market, as listed by `instruments`.
+    pub symbol: Option<String>,
+}
+
+/// Account P&L and performance by integer account index.
+/// The Robinhood Chain resource does not resolve L1 addresses.
+///
+/// ```compile_fail
+/// fn lookup(client: &oxarchive::OxArchive) {
+///     let _ = client.rh_lighter.accounts.by_l1("0xabc", None, None);
+/// }
+/// ```
 #[derive(Debug, Clone)]
-pub struct LighterAccountsResource {
+pub struct LighterPerformanceResource {
     http: HttpClient,
     prefix: String,
+}
+
+impl LighterPerformanceResource {
+    pub(crate) fn new(http: HttpClient, prefix: &str) -> Self {
+        Self {
+            http,
+            prefix: prefix.into(),
+        }
+    }
+
+    /// Realized P&L in UTC buckets, oldest first. Use `1h`, `4h` or `1d` (default).
+    /// Explicit starts round up to the next bucket. The API refuses more than
+    /// 366 days or 2,000 full intervals after alignment (83 days and 8 hours
+    /// at `1h`; 333 days and 8 hours at `4h`). Not paginated. A long window on
+    /// an active wallet can return 400 or 503. Narrow it or add `symbol`.
+    /// `fees_usd` already includes `builder_fees_usd`. Do not add the two.
+    /// Included with Build, Pro, Scale and Enterprise.
+    pub async fn pnl(
+        &self,
+        account_index: u64,
+        params: AccountPnlParams,
+    ) -> Result<MetaResponse<Vec<WalletPnlPoint>>> {
+        let path = format!("{}/accounts/{account_index}/pnl", self.prefix);
+        let mut query = wallet_window(params.start.as_ref(), params.end.as_ref());
+        push_opt(
+            &mut query,
+            "symbol",
+            params.symbol.as_deref().map(lighter_symbol),
+        );
+        push_opt(
+            &mut query,
+            "interval",
+            params.interval.map(|i| i.as_str().into()),
+        );
+        fetch(&self.http, &path, &query).await
+    }
+
+    /// Realized P&L totals and statistics from UTC days. At most 366 days.
+    /// An explicit start rounds up to midnight UTC; the last day can be partial.
+    /// No interval or pagination. A long window on an active wallet can return
+    /// 400 or 503. Narrow it or add `symbol`.
+    /// `fees_usd` already includes `builder_fees_usd`. Do not add the two.
+    /// Included with Build, Pro, Scale and Enterprise.
+    pub async fn performance(
+        &self,
+        account_index: u64,
+        params: AccountPerformanceParams,
+    ) -> Result<MetaResponse<WalletPerformance>> {
+        let path = format!("{}/accounts/{account_index}/performance", self.prefix);
+        let mut query = wallet_window(params.start.as_ref(), params.end.as_ref());
+        push_opt(
+            &mut query,
+            "symbol",
+            params.symbol.as_deref().map(lighter_symbol),
+        );
+        fetch(&self.http, &path, &query).await
+    }
+}
+
+/// Account P&L, performance and L1 address lookup on Lighter mainnet.
+#[derive(Debug, Clone)]
+pub struct LighterAccountsResource {
+    performance: LighterPerformanceResource,
+}
+
+impl Deref for LighterAccountsResource {
+    type Target = LighterPerformanceResource;
+
+    fn deref(&self) -> &Self::Target {
+        &self.performance
+    }
 }
 
 impl LighterAccountsResource {
     pub(crate) fn new(http: HttpClient, prefix: &str) -> Self {
         Self {
-            http,
-            prefix: prefix.to_string(),
+            performance: LighterPerformanceResource::new(http, prefix),
         }
     }
 
@@ -695,8 +799,8 @@ impl LighterAccountsResource {
         let mut qp: Query = vec![("l1_address", l1_address.to_string())];
         push_opt(&mut qp, "cursor", cursor.map(str::to_string));
         push_opt(&mut qp, "limit", limit.map(|l| l.to_string()));
-        let path = format!("{}/accounts", self.prefix);
-        fetch(&self.http, &path, &qp).await
+        let path = format!("{}/accounts", self.performance.prefix);
+        fetch(&self.performance.http, &path, &qp).await
     }
 }
 

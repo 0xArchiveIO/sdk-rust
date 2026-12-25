@@ -355,16 +355,21 @@ pub use types::{
     AccountSummary, CumulativeFunding, LighterL1Account, LighterL1Accounts, LighterLiquidation,
     LighterLiquidationVolume, MarketPosition, MarketPositionsSummary, MetaResponse, Position,
     PositionChange, PositionLeverage, PositionsFreshness, ResponseMeta, WalletPositions,
-    FundingPayment,
+    FundingPayment, WalletFill, WalletFillSide, WalletPerformance, WalletPnlDay, WalletPnlInterval,
+    WalletPnlPoint, WalletTransfer, WalletTransferDirection, WalletTransferSummary, WalletTransferTypeTotal,
 };
 pub use resources::liquidations::{LevelsHistoryParams, LiquidationLevelsParams};
 pub use resources::positions::{
-    AccountHistoryParams, BulkPositionsParams, GetPositionsParams, MarketPositionsParams,
+    AccountHistoryParams, AccountPerformanceParams, AccountPnlParams, BulkPositionsParams,
+    GetPositionsParams, MarketPositionsParams,
     MarketSummaryParams, PositionRangeParams,
 };
 pub use resources::orders::TriggerLevelsParams;
 pub use resources::cvd::CvdParams;
-pub use resources::wallets::WalletClassifyParams;
+pub use resources::wallets::{
+    WalletClassifyParams, WalletFillsParams, WalletPerformanceParams, WalletPnlParams,
+    WalletTransfersParams, WalletWindowParams,
+};
 pub use resources::webhooks::{
     CreateEndpointParams, CreateSubscriptionParams, DryRunParams, EstimateParams,
     UpdateSubscriptionParams, WebhooksResource,

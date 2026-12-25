@@ -3,6 +3,12 @@
 All notable changes to the `oxarchive` Rust SDK are tracked in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 
+## [Unreleased]
+
+### Added
+
+- Wallet P&L and performance on Hyperliquid, HIP-3, Lighter and Lighter on Robinhood Chain, wallet fills on Hyperliquid and HIP-3, and wallet transfers with totals on Hyperliquid.
+
 ## [2.0.1] - 2026-12-24
 
 Fixes for Lighter order books rebuilt from tick history.
