@@ -1,0 +1,718 @@
+{
+  "pnl": {
+    "success": true,
+    "data": [
+      {
+        "timestamp": "2026-12-20T00:00:00.000Z",
+        "realized_pnl_usd": "-4406.513278",
+        "fees_usd": "101.249957",
+        "builder_fees_usd": "0",
+        "funding_usd": "227.749477",
+        "net_pnl_usd": "-4280.013758",
+        "cumulative_net_pnl_usd": "-4280.013758",
+        "volume_usd": "2806821.885179",
+        "fills": 18870,
+        "closing_fills": 9447,
+        "winning_closes": 3868,
+        "liquidations": 0
+      },
+      {
+        "timestamp": "2026-12-21T00:00:00.000Z",
+        "realized_pnl_usd": "1255.4761",
+        "fees_usd": "88.512402",
+        "builder_fees_usd": "0",
+        "funding_usd": "-8.50533",
+        "net_pnl_usd": "1158.458368",
+        "cumulative_net_pnl_usd": "-3121.55539",
+        "volume_usd": "2427966.989052",
+        "fills": 17164,
+        "closing_fills": 8440,
+        "winning_closes": 4091,
+        "liquidations": 0
+      },
+      {
+        "timestamp": "2026-12-22T00:00:00.000Z",
+        "realized_pnl_usd": "-630.196688",
+        "fees_usd": "113.89153",
+        "builder_fees_usd": "0",
+        "funding_usd": "1366.075672",
+        "net_pnl_usd": "621.987454",
+        "cumulative_net_pnl_usd": "-2499.567936",
+        "volume_usd": "3050822.574225",
+        "fills": 20352,
+        "closing_fills": 10178,
+        "winning_closes": 5116,
+        "liquidations": 0
+      }
+    ],
+    "meta": {
+      "count": 3,
+      "request_id": "eb40737f-4fb2-43d8-a8c8-3cdde09cbf01",
+      "finalized_through": "2026-12-24T07:00:00.000Z",
+      "source": "changes",
+      "built_through": "2026-12-24T10:00:00.000Z",
+      "has_more": false
+    }
+  },
+  "perf": {
+    "success": true,
+    "data": {
+      "window_start": "2026-12-20T00:00:00.000Z",
+      "window_end": "2026-12-23T00:00:00.000Z",
+      "realized_pnl_usd": "-3781.233866",
+      "fees_usd": "303.653889",
+      "builder_fees_usd": "0",
+      "funding_usd": "1585.319819",
+      "net_pnl_usd": "-2499.567936",
+      "volume_usd": "8285611.448456",
+      "return_on_volume": "-0.00030168",
+      "fills": 56386,
+      "closing_fills": 28065,
+      "winning_closes": 13075,
+      "win_rate": "0.465883",
+      "liquidations": 0,
+      "active_days": 3,
+      "best_day": {
+        "date": "2026-12-21",
+        "net_pnl_usd": "1158.458368"
+      },
+      "worst_day": {
+        "date": "2026-12-20",
+        "net_pnl_usd": "-4280.013758"
+      },
+      "max_drawdown_usd": "4280.013758",
+      "daily_pnl_sharpe": "-5.3112",
+      "first_trade_at": "2026-12-20T00:00:00.454Z",
+      "last_trade_at": "2026-12-22T23:59:47.389Z"
+    },
+    "meta": {
+      "count": 1,
+      "request_id": "6712af51-b26a-42ef-a3d2-e349514447e6",
+      "finalized_through": "2026-12-24T07:00:00.000Z",
+      "source": "changes",
+      "built_through": "2026-12-24T10:00:00.000Z",
+      "has_more": false
+    }
+  },
+  "fills": {
+    "success": true,
+    "data": [
+      {
+        "timestamp": "2026-12-22T23:59:47.389Z",
+        "trade_id": 337050408628933,
+        "symbol": "ME",
+        "side": "buy",
+        "price": "0.02796",
+        "size": "604.6",
+        "notional_usd": "16.904616",
+        "direction": "Open Long",
+        "taker": true,
+        "closed_pnl": "0",
+        "fee": "0.002434",
+        "fee_token": "USDC",
+        "start_position": "594198.6",
+        "liquidation": false,
+        "order_id": 641179439095,
+        "tx_hash": "0xc7036e4d87781f56c87d044b8eea800201e70033227b3e286acc19a0467bf941"
+      },
+      {
+        "timestamp": "2026-12-22T23:59:45.580Z",
+        "trade_id": 910736977292632,
+        "symbol": "MNT",
+        "side": "sell",
+        "price": "0.19555",
+        "size": "921.3",
+        "notional_usd": "180.160215",
+        "direction": "Open Short",
+        "taker": false,
+        "closed_pnl": "0",
+        "fee": "0",
+        "fee_token": "USDC",
+        "start_position": "-14740.1",
+        "liquidation": false,
+        "order_id": 641179394894,
+        "tx_hash": "0x493c9372268c39544ab6044b8eea660202020057c18f5826ed053ec4e580133e"
+      }
+    ],
+    "meta": {
+      "count": 2,
+      "next_cursor": "eyJ2IjozLCJmIjoiZTA3Mjg0ZTcyOTYzYzAyMiIsImkiOjE3OTgxMDc2MzAsImsiOnsidCI6ImZpbGwiLCJ0cyI6MTc5Nzk4Mzk4NTU4MCwiaWQiOjkxMDczNjk3NzI5MjYzMiwiYyI6Ik1OVCIsInMiOjE3OTc3MjQ4MDAwMDAsImUiOjE3OTc5ODQwMDAwMDB9fS74DhvElDXRDhIKKf2LsTDW",
+      "request_id": "ba29f6de-04ee-42f1-9a20-ff59a84f35e9",
+      "source": "fills",
+      "has_more": true
+    }
+  },
+  "fills_p2": {
+    "success": true,
+    "data": [
+      {
+        "timestamp": "2026-12-22T23:59:41.540Z",
+        "trade_id": 363755160345969,
+        "symbol": "PEOPLE",
+        "side": "sell",
+        "price": "0.00423",
+        "size": "4512",
+        "notional_usd": "19.08576",
+        "direction": "Open Short",
+        "taker": true,
+        "closed_pnl": "0",
+        "fee": "0.002748",
+        "fee_token": "USDC",
+        "start_position": "-7115318",
+        "liquidation": false,
+        "order_id": 641179404457,
+        "tx_hash": "0x18458cc844f971c119bf044b8eea2b0201e800addffc9093bc0e381b03fd4bab"
+      },
+      {
+        "timestamp": "2026-12-22T23:59:37.085Z",
+        "trade_id": 335183720621199,
+        "symbol": "kPEPE",
+        "side": "sell",
+        "price": "0.004015",
+        "size": "50236",
+        "notional_usd": "201.69754",
+        "direction": "Open Short",
+        "taker": false,
+        "closed_pnl": "0",
+        "fee": "0",
+        "fee_token": "USDC",
+        "start_position": "-5099860",
+        "liquidation": false,
+        "order_id": 641179348635,
+        "tx_hash": "0xa99d8cfa78c301fdab17044b8ee9ee02031e00e013c620cf4d66384d37c6dbe8"
+      }
+    ],
+    "meta": {
+      "count": 2,
+      "next_cursor": "eyJ2IjozLCJmIjoiZTA3Mjg0ZTcyOTYzYzAyMiIsImkiOjE3OTgxMDc2MzEsImsiOnsidCI6ImZpbGwiLCJ0cyI6MTc5Nzk4Mzk3NzA4NSwiaWQiOjMzNTE4MzcyMDYyMTE5OSwiYyI6ImtQRVBFIiwicyI6MTc5NzcyNDgwMDAwMCwiZSI6MTc5Nzk4NDAwMDAwMH19LlcinK5HQ3VE27PmxTJsyAM",
+      "request_id": "36e014e9-d40d-4c47-b6e4-e6d0187da8ee",
+      "source": "fills",
+      "has_more": true
+    }
+  },
+  "tr_H": {
+    "success": true,
+    "data": [
+      {
+        "id": "1026020320:0",
+        "timestamp": "2026-06-07T06:39:45.262Z",
+        "type": "vaultDeposit",
+        "direction": "in",
+        "counterparty": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "token": "USDC",
+        "amount": "30199.210011",
+        "usd_value": "30199.210011",
+        "fee": null,
+        "fee_token": null,
+        "tx_hash": "0x139b944fb15859b71515043d27d3e002015500354c5b7889b7643fa2705c33a1"
+      },
+      {
+        "id": "1047951378:0",
+        "timestamp": "2026-06-24T16:52:03.772Z",
+        "type": "vaultDeposit",
+        "direction": "in",
+        "counterparty": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "token": "USDC",
+        "amount": "30055.212462",
+        "usd_value": "30055.212462",
+        "fee": null,
+        "fee_token": null,
+        "tx_hash": "0xc03e91c584c395a9c1b8043e767812020c2a00ab1fc6b47b64073d1843c76f94"
+      },
+      {
+        "id": "1062270310:0",
+        "timestamp": "2026-07-06T05:31:55.708Z",
+        "type": "vaultDeposit",
+        "direction": "in",
+        "counterparty": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        "token": "USDC",
+        "amount": "30248.222979",
+        "usd_value": "30248.222979",
+        "fee": null,
+        "fee_token": null,
+        "tx_hash": "0x8dfbaab33e759e558f75043f50f5660205d90098d978bd2731c45605fd797840"
+      }
+    ],
+    "meta": {
+      "count": 3,
+      "next_cursor": "eyJ2IjozLCJmIjoiMTQ5YWUwNjVmODczN2FlNiIsImkiOjE3OTgxMDc2NDMsImsiOnsidCI6ImxlZGdlciIsInRzIjoxNzgzMzE1OTE1NzA4LCJiIjoxMDYyMjcwMzEwLCJpIjowfX0u02ovllwxfl_Q7fQFm5jNIw",
+      "request_id": "4cff1ced-96b9-4c75-862f-fe096815a9ff",
+      "source": "ledger",
+      "has_more": true
+    }
+  },
+  "tr_W": {
+    "success": true,
+    "data": [
+      {
+        "id": "1018462695:1",
+        "timestamp": "2026-06-01T05:56:17.007Z",
+        "type": "send",
+        "direction": "in",
+        "counterparty": "0x6b9e773128f453f5c2c60935ee2de2cbc5390a24",
+        "token": "USDC",
+        "amount": "7000513.42",
+        "usd_value": "7000513.42",
+        "fee": "0",
+        "fee_token": null,
+        "tx_hash": "0xc3d1371c0ce30bf2c54a043cb481e70113004f01a7e62ac46799e26ecbe6e5dd"
+      },
+      {
+        "id": "1018929930:1",
+        "timestamp": "2026-06-01T14:54:21.030Z",
+        "type": "send",
+        "direction": "in",
+        "counterparty": "0x6b9e773128f453f5c2c60935ee2de2cbc5390a24",
+        "token": "USDC",
+        "amount": "4999999.6",
+        "usd_value": "4999999.6",
+        "fee": "0",
+        "fee_token": null,
+        "tx_hash": "0xa68c1409665fac52a805043cbba30a0203d300ef0152cb244a54bf5c2553863d"
+      },
+      {
+        "id": "1023966973:5",
+        "timestamp": "2026-06-05T15:29:42.005Z",
+        "type": "withdraw",
+        "direction": "out",
+        "token": "USDC",
+        "amount": "3999999",
+        "usd_value": "3999999",
+        "fee": "1",
+        "fee_token": null,
+        "tx_hash": "0xbb346ee4fe2562b48514a537f5eb5db066528cd6f80d600f72966bd3380be543"
+      }
+    ],
+    "meta": {
+      "count": 3,
+      "next_cursor": "eyJ2IjozLCJmIjoiNDA3NDUzZjg0MjkzMDJiNyIsImkiOjE3OTgxMDc2MzksImsiOnsidCI6ImxlZGdlciIsInRzIjoxNzgwNjczMzgyMDA1LCJiIjoxMDIzOTY2OTczLCJpIjo1fX0uB0Yb8WWyP44rmCG17LzKoA",
+      "request_id": "cae81e7a-44cf-4a8f-b8df-27af6d359537",
+      "source": "ledger",
+      "has_more": true
+    }
+  },
+  "trsum_W": {
+    "success": true,
+    "data": {
+      "window_start": "2026-06-01T00:00:00.000Z",
+      "window_end": "2026-12-23T00:00:00.000Z",
+      "deposits_usd": "0",
+      "withdrawals_usd": "51699993",
+      "transfers_in_usd": "706038799.830289",
+      "transfers_out_usd": "805721278.018432",
+      "net_flow_usd": "-151382471.188143",
+      "fees_usd": "7",
+      "events": 259,
+      "by_type": [
+        {
+          "type": "cStakingTransfer",
+          "direction": "other",
+          "events": 1,
+          "usd_value": "0",
+          "fees_usd": "0"
+        },
+        {
+          "type": "send",
+          "direction": "in",
+          "events": 136,
+          "usd_value": "706038799.830289",
+          "fees_usd": "0"
+        },
+        {
+          "type": "send",
+          "direction": "out",
+          "events": 115,
+          "usd_value": "805721278.018432",
+          "fees_usd": "0"
+        },
+        {
+          "type": "withdraw",
+          "direction": "out",
+          "events": 7,
+          "usd_value": "51699993",
+          "fees_usd": "7"
+        }
+      ]
+    },
+    "meta": {
+      "count": 1,
+      "request_id": "64bfacbe-1b7b-46d1-bae1-0c1ba9e9ff50",
+      "source": "ledger",
+      "has_more": false
+    }
+  },
+  "h3_pnl": {
+    "success": true,
+    "data": [
+      {
+        "timestamp": "2026-12-20T00:00:00.000Z",
+        "realized_pnl_usd": "0",
+        "fees_usd": "0",
+        "builder_fees_usd": "0",
+        "funding_usd": "2365.060373",
+        "net_pnl_usd": "2365.060373",
+        "cumulative_net_pnl_usd": "2365.060373",
+        "volume_usd": "0",
+        "fills": 0,
+        "closing_fills": 0,
+        "winning_closes": 0,
+        "liquidations": 0
+      },
+      {
+        "timestamp": "2026-12-21T00:00:00.000Z",
+        "realized_pnl_usd": "-1836882.4808",
+        "fees_usd": "3553.977785",
+        "builder_fees_usd": "0",
+        "funding_usd": "-11175.788992",
+        "net_pnl_usd": "-1851612.247577",
+        "cumulative_net_pnl_usd": "-1849247.187204",
+        "volume_usd": "74041227.79538",
+        "fills": 2408,
+        "closing_fills": 1121,
+        "winning_closes": 0,
+        "liquidations": 0
+      },
+      {
+        "timestamp": "2026-12-22T00:00:00.000Z",
+        "realized_pnl_usd": "0",
+        "fees_usd": "0",
+        "builder_fees_usd": "0",
+        "funding_usd": "6413.748954",
+        "net_pnl_usd": "6413.748954",
+        "cumulative_net_pnl_usd": "-1842833.43825",
+        "volume_usd": "0",
+        "fills": 0,
+        "closing_fills": 0,
+        "winning_closes": 0,
+        "liquidations": 0
+      }
+    ],
+    "meta": {
+      "count": 3,
+      "request_id": "50dbb759-c2d3-4e3a-969e-0b021dd2a4d0",
+      "finalized_through": "2026-12-24T07:00:00.000Z",
+      "source": "changes",
+      "built_through": "2026-12-24T10:00:00.000Z",
+      "has_more": false
+    }
+  },
+  "h3_perf": {
+    "success": true,
+    "data": {
+      "window_start": "2026-12-20T00:00:00.000Z",
+      "window_end": "2026-12-23T00:00:00.000Z",
+      "realized_pnl_usd": "-1836882.4808",
+      "fees_usd": "3553.977785",
+      "builder_fees_usd": "0",
+      "funding_usd": "-2396.979665",
+      "net_pnl_usd": "-1842833.43825",
+      "volume_usd": "74041227.79538",
+      "return_on_volume": "-0.02488929",
+      "fills": 2408,
+      "closing_fills": 1121,
+      "winning_closes": 0,
+      "win_rate": "0",
+      "liquidations": 0,
+      "active_days": 1,
+      "best_day": {
+        "date": "2026-12-22",
+        "net_pnl_usd": "6413.748954"
+      },
+      "worst_day": {
+        "date": "2026-12-21",
+        "net_pnl_usd": "-1851612.247577"
+      },
+      "max_drawdown_usd": "1851612.247577",
+      "daily_pnl_sharpe": "-10.952",
+      "first_trade_at": "2026-12-21T11:47:12.059Z",
+      "last_trade_at": "2026-12-21T19:08:07.003Z"
+    },
+    "meta": {
+      "count": 1,
+      "request_id": "9d129e4d-e52c-4646-b651-24c6273d179c",
+      "finalized_through": "2026-12-24T07:00:00.000Z",
+      "source": "changes",
+      "built_through": "2026-12-24T10:00:00.000Z",
+      "has_more": false
+    }
+  },
+  "h3_fills_dex": {
+    "success": true,
+    "data": [
+      {
+        "timestamp": "2026-12-21T19:08:07.003Z",
+        "trade_id": 210252930019693,
+        "symbol": "xyz:NVDA",
+        "side": "sell",
+        "price": "141.2",
+        "size": "481.077",
+        "notional_usd": "67928.0724",
+        "direction": "Open Short",
+        "taker": true,
+        "closed_pnl": "0",
+        "fee": "3.260547",
+        "fee_token": "USDC",
+        "start_position": "-9518.923",
+        "liquidation": false,
+        "order_id": 640210676041,
+        "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    ],
+    "meta": {
+      "count": 1,
+      "next_cursor": "eyJ2IjozLCJmIjoiN2FkMjc5NmVlMThjNzE0NSIsImkiOjE3OTgxMDc2NjEsImsiOnsidCI6ImZpbGwiLCJ0cyI6MTc5Nzg4MDA4NzAwMywiaWQiOjIxMDI1MjkzMDAxOTY5MywiYyI6Inh5ejpOVkRBIiwicyI6MTc5NzcyNDgwMDAwMCwiZSI6MTc5Nzk4NDAwMDAwMH19LjIu148CTpnwQsOUZzUaFOE",
+      "request_id": "a6fc70a4-bce6-42f5-8a55-97f2bc0df279",
+      "source": "fills",
+      "has_more": true
+    }
+  },
+  "li_ex_pnl": {
+    "success": true,
+    "data": [
+      {
+        "timestamp": "2026-12-20T00:00:00.000Z",
+        "realized_pnl_usd": "18381.437236",
+        "fees_usd": "68.682488",
+        "builder_fees_usd": "0",
+        "funding_usd": null,
+        "net_pnl_usd": "18312.754748",
+        "cumulative_net_pnl_usd": "18312.754748",
+        "volume_usd": "982502.822303",
+        "fills": 4510,
+        "closing_fills": 1713,
+        "winning_closes": 1355,
+        "liquidations": 0
+      },
+      {
+        "timestamp": "2026-12-21T00:00:00.000Z",
+        "realized_pnl_usd": "22844.865593",
+        "fees_usd": "132.511742",
+        "builder_fees_usd": "0",
+        "funding_usd": null,
+        "net_pnl_usd": "22712.353851",
+        "cumulative_net_pnl_usd": "41025.108599",
+        "volume_usd": "1658969.155715",
+        "fills": 6027,
+        "closing_fills": 1016,
+        "winning_closes": 539,
+        "liquidations": 0
+      },
+      {
+        "timestamp": "2026-12-22T00:00:00.000Z",
+        "realized_pnl_usd": "-838.025332",
+        "fees_usd": "88.520652",
+        "builder_fees_usd": "0",
+        "funding_usd": null,
+        "net_pnl_usd": "-926.545984",
+        "cumulative_net_pnl_usd": "40098.562616",
+        "volume_usd": "1367679.599108",
+        "fills": 11034,
+        "closing_fills": 2378,
+        "winning_closes": 1166,
+        "liquidations": 0
+      }
+    ],
+    "meta": {
+      "count": 3,
+      "request_id": "5b52c7e1-996c-4a04-9c77-f9a11aa7b60a",
+      "finalized_through": "2026-12-23T23:59:59.999Z",
+      "source": "changes",
+      "built_through": "2026-12-24T10:22:01.606Z",
+      "has_more": false
+    }
+  },
+  "lighter_perf": {
+    "success": true,
+    "data": {
+      "window_start": "2026-12-20T00:00:00.000Z",
+      "window_end": "2026-12-23T00:00:00.000Z",
+      "realized_pnl_usd": "0",
+      "fees_usd": "0",
+      "builder_fees_usd": "0",
+      "funding_usd": null,
+      "net_pnl_usd": "0",
+      "volume_usd": "0",
+      "return_on_volume": null,
+      "fills": 0,
+      "closing_fills": 0,
+      "winning_closes": 0,
+      "win_rate": null,
+      "liquidations": 0,
+      "active_days": 0,
+      "best_day": null,
+      "worst_day": null,
+      "max_drawdown_usd": "0",
+      "daily_pnl_sharpe": null,
+      "first_trade_at": null,
+      "last_trade_at": null
+    },
+    "meta": {
+      "count": 1,
+      "request_id": "cdc5cc58-ced3-4ef0-a119-9386dcae24c4",
+      "finalized_through": "2026-12-23T23:59:59.999Z",
+      "source": "changes",
+      "built_through": "2026-12-24T10:19:50.981Z",
+      "has_more": false
+    }
+  },
+  "rh-lighter_pnl": {
+    "success": true,
+    "data": [
+      {
+        "timestamp": "2026-12-20T00:00:00.000Z",
+        "realized_pnl_usd": "-11970.153593",
+        "fees_usd": "1044.242597",
+        "builder_fees_usd": "0",
+        "funding_usd": null,
+        "net_pnl_usd": "-13014.39619",
+        "cumulative_net_pnl_usd": "-13014.39619",
+        "volume_usd": "9912037.892819",
+        "fills": 57024,
+        "closing_fills": 29340,
+        "winning_closes": 7324,
+        "liquidations": 0
+      },
+      {
+        "timestamp": "2026-12-21T00:00:00.000Z",
+        "realized_pnl_usd": "-27179.914507",
+        "fees_usd": "1700.505552",
+        "builder_fees_usd": "0",
+        "funding_usd": null,
+        "net_pnl_usd": "-28880.420059",
+        "cumulative_net_pnl_usd": "-41894.816249",
+        "volume_usd": "16466617.962374",
+        "fills": 98855,
+        "closing_fills": 51113,
+        "winning_closes": 25821,
+        "liquidations": 0
+      },
+      {
+        "timestamp": "2026-12-22T00:00:00.000Z",
+        "realized_pnl_usd": "2896.843633",
+        "fees_usd": "931.060564",
+        "builder_fees_usd": "0",
+        "funding_usd": null,
+        "net_pnl_usd": "1965.783069",
+        "cumulative_net_pnl_usd": "-39929.033181",
+        "volume_usd": "8959455.468738",
+        "fills": 47792,
+        "closing_fills": 25488,
+        "winning_closes": 12863,
+        "liquidations": 0
+      }
+    ],
+    "meta": {
+      "count": 3,
+      "request_id": "2b75f445-d4b9-4766-9c66-0935144ef381",
+      "finalized_through": "2026-12-23T23:59:59.381Z",
+      "source": "changes",
+      "built_through": "2026-12-24T10:20:19.961Z",
+      "has_more": false
+    }
+  },
+  "rh-lighter_perf": {
+    "success": true,
+    "data": {
+      "window_start": "2026-12-20T00:00:00.000Z",
+      "window_end": "2026-12-23T00:00:00.000Z",
+      "realized_pnl_usd": "-36253.224467",
+      "fees_usd": "3675.808714",
+      "builder_fees_usd": "0",
+      "funding_usd": null,
+      "net_pnl_usd": "-39929.033181",
+      "volume_usd": "35338111.323931",
+      "return_on_volume": "-0.00112991",
+      "fills": 203671,
+      "closing_fills": 105941,
+      "winning_closes": 46008,
+      "win_rate": "0.434279",
+      "liquidations": 0,
+      "active_days": 3,
+      "best_day": {
+        "date": "2026-12-22",
+        "net_pnl_usd": "1965.783069"
+      },
+      "worst_day": {
+        "date": "2026-12-21",
+        "net_pnl_usd": "-28880.420059"
+      },
+      "max_drawdown_usd": "41894.816249",
+      "daily_pnl_sharpe": "-16.4848",
+      "first_trade_at": "2026-12-20T00:00:00.001Z",
+      "last_trade_at": "2026-12-22T23:59:35.761Z"
+    },
+    "meta": {
+      "count": 1,
+      "request_id": "8fc09b88-6be4-4eb7-a3b9-befa2c9065df",
+      "finalized_through": "2026-12-23T23:59:59.381Z",
+      "source": "changes",
+      "built_through": "2026-12-24T10:20:19.961Z",
+      "has_more": false
+    }
+  },
+  "1h_84": {
+    "code": 400,
+    "error": "This window has more than 2000 buckets at this interval. Use a wider interval or a narrower window.",
+    "error_code": "invalid_parameter",
+    "param": "interval",
+    "request_id": "ba18540d-c27c-4a8c-9859-301d6aacde6d",
+    "success": false
+  },
+  "pnl_floor": {
+    "success": true,
+    "data": [
+      {
+        "timestamp": "2025-09-28T00:00:00.000Z",
+        "realized_pnl_usd": "0",
+        "fees_usd": "242.182181",
+        "builder_fees_usd": "0",
+        "funding_usd": "300202.243819",
+        "net_pnl_usd": "299960.061638",
+        "cumulative_net_pnl_usd": "299960.061638",
+        "volume_usd": "1640859.00603",
+        "fills": 1239,
+        "closing_fills": 0,
+        "winning_closes": 0,
+        "liquidations": 0
+      },
+      {
+        "timestamp": "2025-09-29T00:00:00.000Z",
+        "realized_pnl_usd": "-779078.255204",
+        "fees_usd": "4397.24214",
+        "builder_fees_usd": "0",
+        "funding_usd": "259495.252931",
+        "net_pnl_usd": "-523980.244413",
+        "cumulative_net_pnl_usd": "-224020.182775",
+        "volume_usd": "22039774.187722",
+        "fills": 22793,
+        "closing_fills": 1081,
+        "winning_closes": 0,
+        "liquidations": 0
+      },
+      {
+        "timestamp": "2025-09-30T00:00:00.000Z",
+        "realized_pnl_usd": "0",
+        "fees_usd": "2523.847265",
+        "builder_fees_usd": "0",
+        "funding_usd": "361038.703554",
+        "net_pnl_usd": "358514.856289",
+        "cumulative_net_pnl_usd": "134494.673514",
+        "volume_usd": "13360878.898494",
+        "fills": 18081,
+        "closing_fills": 0,
+        "winning_closes": 0,
+        "liquidations": 0
+      }
+    ],
+    "meta": {
+      "count": 3,
+      "request_id": "0ff35ef9-9cba-4c7f-a051-7d52d344635a",
+      "finalized_through": "2026-12-24T07:00:00.000Z",
+      "coverage_from": "2025-09-28T00:00:00.000Z",
+      "notice": "Hyperliquid wallet P&L starts 2025-09-28 00:00 (UTC), the first instant its position changes and funding payments are covered. This window starts there.",
+      "source": "changes",
+      "built_through": "2026-12-24T10:00:00.000Z",
+      "has_more": false
+    }
+  }
+}

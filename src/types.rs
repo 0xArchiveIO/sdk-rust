@@ -2106,6 +2106,171 @@ pub struct MarketPosition {
     pub quality: String,
 }
 
+/// Width of UTC buckets on the wallet and account P&L routes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WalletPnlInterval {
+    #[serde(rename = "1h")]
+    Hour1,
+    #[serde(rename = "4h")]
+    Hour4,
+    #[serde(rename = "1d")]
+    Day1,
+}
+
+impl WalletPnlInterval {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Hour1 => "1h",
+            Self::Hour4 => "4h",
+            Self::Day1 => "1d",
+        }
+    }
+}
+
+/// The wallet's side of a recorded fill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[non_exhaustive]
+pub enum WalletFillSide {
+    Buy,
+    Sell,
+}
+
+/// Ledger event direction relative to the queried wallet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[non_exhaustive]
+pub enum WalletTransferDirection {
+    In,
+    Out,
+    Internal,
+    Other,
+}
+
+/// One UTC bucket of realized P&L.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WalletPnlPoint {
+    pub timestamp: String,
+    pub realized_pnl_usd: String,
+    pub fees_usd: String,
+    /// Already included in `fees_usd`. Do not add the two.
+    pub builder_fees_usd: String,
+    /// `None` on both Lighter deployments, where funding is not recorded per account.
+    pub funding_usd: Option<String>,
+    pub net_pnl_usd: String,
+    pub cumulative_net_pnl_usd: String,
+    pub volume_usd: String,
+    pub fills: i64,
+    pub closing_fills: i64,
+    pub winning_closes: i64,
+    pub liquidations: i64,
+}
+
+/// One UTC day and its net P&L.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WalletPnlDay {
+    pub date: String,
+    pub net_pnl_usd: String,
+}
+
+/// Totals and statistics over one window, computed from UTC days.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WalletPerformance {
+    pub window_start: String,
+    pub window_end: String,
+    pub realized_pnl_usd: String,
+    pub fees_usd: String,
+    /// Already included in `fees_usd`. Do not add the two.
+    pub builder_fees_usd: String,
+    /// `None` on both Lighter deployments, where funding is not recorded per account.
+    pub funding_usd: Option<String>,
+    pub net_pnl_usd: String,
+    pub volume_usd: String,
+    pub return_on_volume: Option<String>,
+    pub fills: i64,
+    pub closing_fills: i64,
+    pub winning_closes: i64,
+    pub win_rate: Option<String>,
+    pub liquidations: i64,
+    pub active_days: i64,
+    pub best_day: Option<WalletPnlDay>,
+    pub worst_day: Option<WalletPnlDay>,
+    pub max_drawdown_usd: String,
+    pub daily_pnl_sharpe: Option<String>,
+    pub first_trade_at: Option<String>,
+    pub last_trade_at: Option<String>,
+}
+
+/// One recorded perpetual fill.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WalletFill {
+    pub timestamp: String,
+    pub trade_id: i64,
+    pub symbol: String,
+    pub side: WalletFillSide,
+    pub price: Option<String>,
+    pub size: Option<String>,
+    pub notional_usd: Option<String>,
+    pub direction: Option<String>,
+    pub taker: bool,
+    pub closed_pnl: Option<String>,
+    pub fee: Option<String>,
+    pub fee_token: Option<String>,
+    pub start_position: Option<String>,
+    pub liquidation: bool,
+    pub order_id: i64,
+    pub tx_hash: Option<String>,
+}
+
+/// One ledger event involving the account.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WalletTransfer {
+    pub id: String,
+    pub timestamp: String,
+    pub r#type: String,
+    pub direction: WalletTransferDirection,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub counterparty: Option<String>,
+    pub token: Option<String>,
+    pub amount: Option<String>,
+    pub usd_value: Option<String>,
+    pub fee: Option<String>,
+    pub fee_token: Option<String>,
+    pub tx_hash: String,
+}
+
+/// Transfer totals for one event type and direction.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WalletTransferTypeTotal {
+    pub r#type: String,
+    pub direction: WalletTransferDirection,
+    pub events: i64,
+    pub usd_value: String,
+    pub fees_usd: String,
+}
+
+/// Transfer totals over one window.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WalletTransferSummary {
+    pub window_start: String,
+    pub window_end: String,
+    pub deposits_usd: String,
+    pub withdrawals_usd: String,
+    pub transfers_in_usd: String,
+    pub transfers_out_usd: String,
+    pub net_flow_usd: String,
+    pub fees_usd: String,
+    pub events: i64,
+    pub by_type: Vec<WalletTransferTypeTotal>,
+}
+
 /// One hourly funding settlement of one position of a wallet, from
 /// [`PositionsResource::funding_payments`](crate::resources::positions::PositionsResource::funding_payments).
 ///

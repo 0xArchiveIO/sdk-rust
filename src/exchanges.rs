@@ -15,7 +15,7 @@ use crate::resources::{
     LighterInstrumentsResource, LighterLiquidationsResource, LighterPositionsResource,
     LiquidationsResource, OpenInterestResource, OracleResource, OrderBookResource, OrdersResource,
     PositionsResource, SpotOrdersResource, SpotPairsResource, SpotTwapResource, TradesResource,
-    WalletsResource,
+    HyperliquidWallets, LighterPerformanceResource, WalletsResource,
 };
 use crate::types::{
     CoinFreshness, CoinSummary, CursorResponse, CvdBucket, Hip4OpenInterestRecord, Hip4Outcome,
@@ -73,6 +73,12 @@ pub struct HyperliquidClient {
 }
 
 impl HyperliquidClient {
+    /// Wallet routes on Hyperliquid core, including whole-account transfers.
+    /// The `wallets` field keeps its existing type and classification methods.
+    pub fn wallets(&self) -> HyperliquidWallets<'_> {
+        HyperliquidWallets::new(&self.wallets, &self.http)
+    }
+
     pub(crate) fn new(http: HttpClient) -> Self {
         let prefix = "/v1/hyperliquid";
         Self {
@@ -1234,7 +1240,7 @@ pub struct LighterClient {
     pub l3_orderbook: L3OrderBookResource,
     /// Account positions by account index, market listings and summaries.
     pub positions: LighterPositionsResource,
-    /// Account lookup by L1 address.
+    /// Account P&L, performance and L1 address lookup.
     pub accounts: LighterAccountsResource,
 }
 
@@ -1299,7 +1305,7 @@ impl LighterClient {
 /// Lighter deployment, available as `client.rh_lighter`.
 ///
 /// The same resources as the mainnet [`LighterClient`] except the L3 order
-/// book, which is not captured on this deployment. Markets are quoted in
+/// book and L1 address lookup. Markets are quoted in
 /// USDG: perps use uppercase symbols (`BTC`) and spot markets use dashed
 /// pairs (`AAPL-USDG`). Market ids and symbols are separate from mainnet, so
 /// the same symbol can name a different market on each deployment.
@@ -1332,6 +1338,8 @@ pub struct RhLighterClient {
     pub liquidations: LighterLiquidationsResource,
     /// Account positions by account index, market listings and summaries.
     pub positions: LighterPositionsResource,
+    /// Account P&L and performance by account index.
+    pub accounts: LighterPerformanceResource,
 }
 
 impl RhLighterClient {
@@ -1351,6 +1359,7 @@ impl RhLighterClient {
             ),
             liquidations: LighterLiquidationsResource::new(http.clone(), prefix),
             positions: LighterPositionsResource::new(http.clone(), prefix),
+            accounts: LighterPerformanceResource::new(http.clone(), prefix),
             http,
         }
     }
