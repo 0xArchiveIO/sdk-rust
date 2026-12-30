@@ -5,11 +5,37 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
-### Added
+## [2.1.0] - 2026-12-30
 
-- Wallet P&L and performance on Hyperliquid, HIP-3, Lighter and Lighter on Robinhood Chain, wallet fills on Hyperliquid and HIP-3, and wallet transfers with totals on Hyperliquid.
+Wallet P&L, performance, fills and transfers. Versions 2.0.0 and 2.0.1 were
+never published to crates.io, so 2.1.0 is also the first release with their
+changes: request identification, typed details on refused requests, and fixes
+for Lighter order books rebuilt from tick history. They are listed under 2.0.1
+and 2.0.0 below. **2.0.0 changes `Error` in ways that can break your build:
+read "Upgrading from 1.23" under 2.0.0 before you move from 1.23.**
+
+### Added
+- Wallet P&L and performance on Hyperliquid, HIP-3, Lighter and Lighter on
+  Robinhood Chain, wallet fills on Hyperliquid and HIP-3, and wallet transfers
+  with totals on Hyperliquid. Included with Build, Pro, Scale and Enterprise.
+  - `client.hyperliquid.wallets` and `client.hyperliquid.hip3.wallets`: `pnl`,
+    `performance`, `fills` and `iterate_fills`. On Hyperliquid core,
+    `client.hyperliquid.wallets()` also has `transfers`, `iterate_transfers`
+    and `transfers_summary`. The `wallets` field keeps its type.
+  - `client.lighter.accounts` and `client.rh_lighter.accounts`: `pnl` and
+    `performance` by account index.
+  - `fees_usd` already includes `builder_fees_usd`. Do not add the two.
+
+### Changed
+- Coverage dates in the README and rustdoc: every Hyperliquid core trade from
+  2025-03-22 10:48 UTC, plus a subset of earlier trades back to 2023-04-15
+  03:31 UTC (capped per wallet), and order events and L4 diffs over REST from
+  2026-03-10 22:00 UTC.
+- Install snippets name `oxarchive = "2.1"`.
 
 ## [2.0.1] - 2026-12-24
+
+Not published on its own: these changes ship in 2.1.0.
 
 Fixes for Lighter order books rebuilt from tick history.
 
@@ -26,6 +52,8 @@ Fixes for Lighter order books rebuilt from tick history.
   within one market. The README no longer presents them as missing data.
 
 ## [2.0.0] - 2026-12-24
+
+Not published on its own: these changes ship in 2.1.0.
 
 Request identification and typed details on refused requests. This release
 changes `Error` in ways that can break your build: see "Upgrading from 1.23"
